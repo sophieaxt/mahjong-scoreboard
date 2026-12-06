@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<title>日麻限时桌 15+30</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; margin: 0;
+    background: radial-gradient(circle at 50% 50%, #0e1319 0%, #050708 100%);
+    color: #e8ecf3;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+
+  #table {
+    position: relative;
+    width: min(96vw, 96vh);
+    height: min(96vw, 96vh);
+    background: radial-gradient(circle at 50% 50%, #161e29 0%, #0b0d12 70%);
+    border-radius: 2.5vmin;
+    overflow: hidden;
+    box-shadow: 0 0 10vmin rgba(34, 192, 122, 0.08);
+  }
+  #table::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background:
+      linear-gradient(45deg,
+        transparent calc(50% - 0.5px),
+        rgba(74, 90, 112, 0.28) calc(50% - 0.5px),
+        rgba(74, 90, 112, 0.28) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)),
+      linear-gradient(-45deg,
+        transparent calc(50% - 0.5px),
+        rgba(74, 90, 112, 0.28) calc(50% - 0.5px),
+        rgba(74, 90, 112, 0.28) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px));
+  }
+  .corner-mark {
+    position: absolute;
+    width: 8vmin; height: 8vmin;
+    border: 1px solid rgba(74, 90, 112, 0.22);
+    border-radius: 1vmin;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .corner-mark.tl { top: 3vmin; left: 3vmin; }
+  .corner-mark.tr { top: 3vmin; right: 3vmin; }
+  .corner-mark.bl { bottom: 3vmin; left: 3vmin; }
+  .corner-mark.br { bottom: 3vmin; right: 3vmin; }
+
+  #mainPanel {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 56vmin; height: 56vmin;
+    border-radius: 50%;
+    background: #151a22;
+    border: 3px solid #2a3444;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+    touch-action: manipulation;
+    transition: border-color .2s, background .2s, box-shadow .2s;
+  }
+  #mainPanel:active { transform: translate(-50%, -50%) scale(0.985); }
+  #mainPanel.running { border-color: #22c07a; background: #12211a; box-shadow: 0 0 5vmin rgba(34,192,122,.38); }
+  #mainPanel.timeout { border-color: #e04a4a; background: #241316; box-shadow: 0 0 5vmin rgba(224,74,74,.38); }
+
+  #mpContent {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 0.8vmin;
+    transition: transform 0.4s ease;
+  }
+  .mp-name { font-size: 5vmin; font-weight: 700; color: #cfd8e6; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; }
+  #mainPanel.running .mp-name { color: #3ddc97; }
+  #mainPanel.timeout .mp-name { color: #ff8080; }
+  .mp-time { font-size: 13vmin; font-weight: 800; line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: #dfe6f0; white-space: nowrap; }
+  #mainPanel.running .mp-time { color: #3ddc97; }
+  #mainPanel.timeout .mp-time { color: #ff6b6b; }
+  .mp-long { font-size: 2.6vmin; color: #5f6b80; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #mainPanel.running .mp-long { color: #2fa878; }
+  #mainPanel.timeout .mp-long { color: #ff8080; }
+  .mp-state { margin-top: 0.6vmin; font-size: 2.8vmin; font-weight: 600; color: #6b7789; white-space: nowrap; }
+  #mainPanel.running .mp-state { color: #3ddc97; }
+  #mainPanel.timeout .mp-state { color: #ff8080; }
+
+  .avatar-wrap {
+    position: absolute;
+    width: 26vmin; height: 26vmin;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 6;
+    pointer-events: none;
+    transition: left .3s, right .3s, top .3s, bottom .3s;
+  }
+  .a-bottom { left: 50%; bottom: 0; transform: translateX(-50%); }
+  .a-top    { left: 50%; top: 0;    transform: translateX(-50%); }
+  .a-left   { left: 0; top: 50%;    transform: translateY(-50%); }
+  .a-right  { right: 0; top: 50%;   transform: translateY(-50%); }
+
+  .avatar-inner {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 0.4vmin;
+    pointer-events: auto; cursor: pointer;
+    touch-action: manipulation;
+    transition: transform .15s;
+  }
+  .avatar-inner:active { transform: scale(0.94); }
+  .a-right .avatar-inner { transform: rotate(-90deg); }
+  .a-left  .avatar-inner { transform: rotate(90deg); }
+  .a-top   .avatar-inner { transform: rotate(180deg); }
+
+  .av-img {
+    position: relative;
+    width: 18vmin; height: 18vmin;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #2a3444;
+    border: 2px solid #2a3444;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .av-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .av-fallback {
+    position: absolute; inset: 0;
+    display: none;
+    align-items: center; justify-content: center;
+    font-size: 9vmin; font-weight: 800;
+    color: #8f9bb0; background: #2a3444;
+  }
+  .avatar-wrap.current .av-img { border-color: #22c07a; box-shadow: 0 0 3vmin rgba(34,192,122,.55); }
+  .avatar-wrap.timeout .av-img { border-color: #e04a4a; box-shadow: 0 0 3vmin rgba(224,74,74,.55); }
+  .av-name { font-size: 2.8vmin; font-weight: 700; color: #9aa7bb; line-height: 1.1; white-space: nowrap; }
+  .avatar-wrap.current .av-name { color: #3ddc97; }
+  .avatar-wrap.timeout .av-name { color: #ff8080; }
+  .av-title { font-size: 2vmin; font-weight: 800; color: #ffb347; line-height: 1.1; white-space: nowrap; }
+  .av-title:empty { display: none; }
+  .avatar-wrap.timeout .av-title { animation: titleFlash .5s ease-in-out 2; }
+  @keyframes titleFlash {
+    0%, 100% { color: #ffb347; }
+    50% { color: #fff; text-shadow: 0 0 2vmin #ffb347; }
+  }
+
+  #settingsBtn {
+    position: fixed;
+    top: 12px; right: 12px;
+    z-index: 500;
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 1px solid #2a3444;
+    background: rgba(26, 34, 44, 0.9);
+    color: #8b99ae; font-size: 22px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation;
+    backdrop-filter: blur(4px);
+  }
+  #settingsBtn:active { transform: scale(0.94); }
+
+  #settingsPage {
+    position: fixed; inset: 0;
+    z-index: 1000;
+    background: rgba(5, 7, 10, 0.82);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(6px);
+  }
+  #settingsPage.hidden { display: none; }
+  .settings-card {
+    width: 100%; max-width: 360px; max-height: 88vh;
+    overflow-y: auto;
+    background: #11151c;
+    border: 1px solid #263040;
+    border-radius: 18px;
+    padding: 22px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .settings-card h2 { margin: 0; font-size: 18px; font-weight: 700; color: #dfe6f0; text-align: center; }
+  .settings-card .desc { font-size: 12px; color: #5f6b80; text-align: center; margin: -6px 0 0; line-height: 1.6; }
+  .field {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+    background: #0a0e14;
+    border: 1px solid #2a3444;
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .field label { font-size: 14px; color: #8b99ae; white-space: nowrap; }
+  .field .input-wrap { display: flex; align-items: center; gap: 6px; }
+  .field input {
+    width: 64px;
+    font-family: inherit; font-size: 20px; font-weight: 700;
+    padding: 6px 8px;
+    background: #11151c; color: #e8ecf3;
+    border: 1px solid #2a3444; border-radius: 8px;
+    text-align: center; outline: none;
+    -moz-appearance: textfield;
+  }
+  .field input::-webkit-outer-spin-button,
+  .field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .field input:focus { border-color: #22c07a; }
+  .field .unit { font-size: 13px; color: #5a6577; }
+  select {
+    font-family: inherit; font-size: 15px; font-weight: 700;
+    background: #11151c; color: #e8ecf3;
+    border: 1px solid #2a3444; border-radius: 8px;
+    padding: 7px 10px;
+    outline: none; cursor: pointer;
+    touch-action: manipulation;
+  }
+  select:focus { border-color: #22c07a; }
+  .section-title { font-size: 13px; color: #6b7789; font-weight: 700; margin-top: 2px; letter-spacing: 0.05em; }
+  .seat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seat-field {
+    display: flex; flex-direction: column; gap: 6px;
+    background: #0a0e14;
+    border: 1px solid #2a3444;
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .seat-field label { font-size: 12px; color: #6b7789; }
+  .seat-field select { width: 100%; }
+  .settings-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+  .settings-actions button {
+    font-family: inherit; font-size: 15px; font-weight: 700;
+    padding: 12px; border-radius: 12px; border: 0;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .settings-actions button:active { transform: scale(0.97); }
+  #applyBtn { background: #1f6b4a; color: #dff5ea; }
+  #resetBtn { background: #2b3648; color: #b8c4d6; }
+  #closeBtn { background: transparent; color: #6b7789; border: 1px solid #2a3444; }
+
+  /* 语音加载状态徽标 */
+  #audioBadge {
+    position: fixed;
+    top: 12px; left: 12px;
+    z-index: 500;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(26, 34, 44, 0.9);
+    color: #8b99ae;
+    border: 1px solid #2a3444;
+    backdrop-filter: blur(4px);
+    transition: opacity .3s;
+  }
+</style>
+</head>
+<body>
+<div id="table">
+  <div class="corner-mark tl"></div>
+  <div class="corner-mark tr"></div>
+  <div class="corner-mark bl"></div>
+  <div class="corner-mark br"></div>
+
+  <div id="mainPanel">
+    <div id="mpContent">
+      <div class="mp-name" id="mpName"></div>
+      <div class="mp-time" id="mpTime">15.0s</div>
+      <div class="mp-long" id="mpLong">长考池 30.0s</div>
+      <div class="mp-state" id="mpState">点我开始</div>
+    </div>
+  </div>
+</div>
+
+<div id="audioBadge">语音加载中…</div>
+<button id="settingsBtn" aria-label="设置">⚙</button>
+
+<div id="settingsPage" class="hidden">
+  <div class="settings-card">
+    <h2>设置</h2>
+    <p class="desc">点中央面板 开始 / 暂停<br>点自己头像 切到自己并开始<br>超时自动摸切并跳到下家<br>剩 5 秒音调 + 语音倒数</p>
+
+    <div class="field">
+      <label>基础时间</label>
+      <div class="input-wrap">
+        <input id="baseInput" type="number" min="1" max="99" value="15">
+        <span class="unit">秒</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>长考池</label>
+      <div class="input-wrap">
+        <input id="longInput" type="number" min="0" max="99" value="30">
+        <span class="unit">秒</span>
+      </div>
+    </div>
+
+    <div class="section-title">座位安排</div>
+    <div class="seat-grid">
+      <div class="seat-field"><label>下方</label><select id="seatBottom"></select></div>
+      <div class="seat-field"><label>右方</label><select id="seatRight"></select></div>
+      <div class="seat-field"><label>上方</label><select id="seatTop"></select></div>
+      <div class="seat-field"><label>左方</label><select id="seatLeft"></select></div>
+    </div>
+
+    <div class="field">
+      <label>起家玩家</label>
+      <select id="starterSel"></select>
+    </div>
+
+    <div class="settings-actions">
+      <button id="applyBtn">应用并重置</button>
+      <button id="resetBtn">仅重置计时</button>
+      <button id="closeBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let baseSec = 15;
+  let longSec = 30;
+
+  const IMG_BASE = "https://raw.githubusercontent.com/sophieaxt/mahjong-scoreboard/main/";
+  const PLAYER_DEFS = [
+    { name: "马", img: "ma.jpg" },
+    { name: "雯", img: "wen.jpg" },
+    { name: "颖", img: "ying.jpg" },
+    { name: "荣", img: "rong.jpg" },
+  ];
+
+  const SEATS_ORDER = ["bottom", "right", "top", "left"];
+  const DEFAULT_SEAT_BY_INDEX = ["bottom", "right", "top", "left"];
+  const SEAT_ROTATION = { bottom: 0, right: -90, top: 180, left: 90 };
+  const COUNTDOWN_WORDS = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五" };
+
+  const TONE_FREQ = { 5: 1047, 4: 988, 3: 880, 2: 784, 1: 1568 };
+
+  // ========== 倒数语音 CDN 地址 ==========
+  // jsDelivr 支持 CORS，decodeAudioData 可直连
+  const CDN_BASE = "https://cdn.jsdelivr.net/gh/sophieaxt/mahjong-scoreboard@main/";
+  const CN_FILES = {
+    1: CDN_BASE + "one.mp3",
+    2: CDN_BASE + "two.mp3",
+    3: CDN_BASE + "three.mp3",
+    4: CDN_BASE + "four.mp3",
+    5: CDN_BASE + "five.mp3",
+  };
+
+  const tableEl = document.getElementById("table");
+  const mainPanel = document.getElementById("mainPanel");
+  const mpContent = document.getElementById("mpContent");
+  const mpName = document.getElementById("mpName");
+  const mpTime = document.getElementById("mpTime");
+  const mpLong = document.getElementById("mpLong");
+  const mpState = document.getElementById("mpState");
+  const audioBadge = document.getElementById("audioBadge");
+
+  const settingsPage = document.getElementById("settingsPage");
+  const baseInput = document.getElementById("baseInput");
+  const longInput = document.getElementById("longInput");
+  const seatBottom = document.getElementById("seatBottom");
+  const seatRight = document.getElementById("seatRight");
+  const seatTop = document.getElementById("seatTop");
+  const seatLeft = document.getElementById("seatLeft");
+  const starterSel = document.getElementById("starterSel");
+
+  const players = PLAYER_DEFS.map((def, i) => ({
+    name: def.name,
+    img: def.img,
+    pos: DEFAULT_SEAT_BY_INDEX[i],
+    baseMs: baseSec * 1000,
+    longMs: longSec * 1000,
+    startAt: 0,
+    running: false,
+    timedOut: false,
+    timeoutTriggered: false,
+    titles: 0,
+    lastAlertSec: -1,
+    ui: null,
+  }));
+
+  let current = 0;
+  let starterIndex = 0;
+  let lastRotation = null;
+  let lastTickAt = 0;
+
+  // ========== 生成头像 ==========
+  players.forEach((p, i) => {
+    const wrap = document.createElement("div");
+    wrap.className = "avatar-wrap a-" + p.pos;
+    wrap.dataset.i = i;
+    wrap.innerHTML =
+      '<div class="avatar-inner">' +
+        '<div class="av-img">' +
+          '<img alt="' + p.name + '">' +
+          '<span class="av-fallback">' + p.name + '</span>' +
+        '</div>' +
+        '<div class="av-name">' + p.name + '</div>' +
+        '<div class="av-title"></div>' +
+      '</div>';
+
+    const img = wrap.querySelector("img");
+    const fallback = wrap.querySelector(".av-fallback");
+    function useFallback() { img.style.display = "none"; fallback.style.display = "flex"; }
+    img.addEventListener("error", useFallback);
+    img.src = IMG_BASE + p.img;
+    if (img.complete && img.naturalWidth === 0) useFallback();
+
+    wrap.querySelector(".avatar-inner").addEventListener("click", function (e) {
+      e.stopPropagation();
+      switchTo(i);
+    });
+
+    p.ui = { wrap, title: wrap.querySelector(".av-title") };
+    tableEl.appendChild(wrap);
+  });
+
+  // ========== 工具 ==========
+  function sec(ms) { if (ms < 0) ms = 0; return (ms / 1000).toFixed(1); }
+  function updateAvatarPos(p) { p.ui.wrap.className = "avatar-wrap a-" + p.pos; }
+  function nextSeatPlayer(i) {
+    const seat = players[i].pos;
+    const nextSeat = SEATS_ORDER[(SEATS_ORDER.indexOf(seat) + 1) % 4];
+    return players.findIndex(p => p.pos === nextSeat);
+  }
+
+  function getRemain(p, now) {
+    if (p.timedOut) return { baseRemain: 0, longRemain: 0, total: 0, phase: "timeout" };
+    if (!p.running) return { baseRemain: p.baseMs, longRemain: p.longMs, total: p.baseMs, phase: "idle" };
+    const elapsed = now - p.startAt;
+    if (elapsed < p.baseMs) {
+      const baseRemain = p.baseMs - elapsed;
+      return { baseRemain, longRemain: p.longMs, total: baseRemain, phase: "base" };
+    }
+    const longElapsed = elapsed - p.baseMs;
+    const longRemain = Math.max(0, p.longMs - longElapsed);
+    return { baseRemain: 0, longRemain, total: longRemain, phase: "long" };
+  }
+
+  function startTurn(p) {
+    p.baseMs = baseSec * 1000;
+    p.startAt = performance.now();
+    p.running = true;
+    p.timedOut = false;
+    p.timeoutTriggered = false;
+    p.lastAlertSec = -1;
+  }
+
+  function pauseTurn(p) {
+    if (!p.running) return;
+    const info = getRemain(p, performance.now());
+    p.longMs = info.longRemain;
+    p.running = false;
+  }
+
+  function update() {
+    const now = performance.now();
+    const p = players[current];
+    const info = getRemain(p, now);
+
+    const rotation = SEAT_ROTATION[p.pos] || 0;
+    if (rotation !== lastRotation) {
+      mpContent.style.transform = "rotate(" + rotation + "deg)";
+      lastRotation = rotation;
+    }
+
+    mpName.textContent = p.name;
+    mpTime.textContent = sec(info.total) + "s";
+    mpLong.textContent = "长考池 " + sec(info.longRemain) + "s";
+
+    if (p.timedOut) mpState.textContent = "强制摸切！";
+    else if (p.running) mpState.textContent = "计时中 · 打完点我暂停";
+    else mpState.textContent = "点我开始";
+
+    mainPanel.classList.toggle("running", p.running);
+    mainPanel.classList.toggle("timeout", p.timedOut);
+
+    players.forEach((pl, i) => {
+      pl.ui.wrap.classList.toggle("current", i === current);
+      pl.ui.wrap.classList.toggle("timeout", pl.timedOut);
+      pl.ui.title.textContent = pl.titles > 0 ? "中山公园×" + pl.titles : "";
+    });
+  }
+
+  function toggleMain() {
+    ensureAudio();
+    const p = players[current];
+    if (p.running) {
+      pauseTurn(p);
+      current = nextSeatPlayer(current);
+      const np = players[current];
+      np.timedOut = false;
+      np.running = false;
+      np.baseMs = baseSec * 1000;
+      np.lastAlertSec = -1;
+    } else {
+      startTurn(p);
+    }
+    update();
+  }
+
+  function switchTo(i) {
+    ensureAudio();
+    players.forEach(p => pauseTurn(p));
+    current = i;
+    startTurn(players[i]);
+    update();
+  }
+
+  function resetTimers() {
+    current = starterIndex;
+    lastRotation = null;
+    players.forEach(p => {
+      p.baseMs = baseSec * 1000;
+      p.longMs = longSec * 1000;
+      p.startAt = 0;
+      p.running = false;
+      p.timedOut = false;
+      p.timeoutTriggered = false;
+      p.titles = 0;
+      p.lastAlertSec = -1;
+    });
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    update();
+  }
+
+  function fillSelect(sel, selectedIdx) {
+    sel.innerHTML = "";
+    players.forEach((p, i) => {
+      const o = document.createElement("option");
+      o.value = i; o.textContent = p.name;
+      if (i === selectedIdx) o.selected = true;
+      sel.appendChild(o);
+    });
+  }
+
+  function openSettings() {
+    players.forEach(p => pauseTurn(p));
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    update();
+
+    baseInput.value = baseSec;
+    longInput.value = longSec;
+    const seatMap = { bottom: seatBottom, right: seatRight, top: seatTop, left: seatLeft };
+    Object.keys(seatMap).forEach(seat => {
+      const owner = players.findIndex(p => p.pos === seat);
+      fillSelect(seatMap[seat], owner);
+    });
+    fillSelect(starterSel, starterIndex);
+    settingsPage.classList.remove("hidden");
+  }
+
+  function closeSettings() { settingsPage.classList.add("hidden"); }
+
+  function applySettings() {
+    let b = parseFloat(baseInput.value);
+    let l = parseFloat(longInput.value);
+    if (!isFinite(b)) b = 15;
+    if (!isFinite(l)) l = 30;
+    b = Math.max(1, Math.min(99, Math.round(b)));
+    l = Math.max(0, Math.min(99, Math.round(l)));
+
+    const seatMap = [
+      ["bottom", seatBottom], ["right", seatRight],
+      ["top", seatTop], ["left", seatLeft],
+    ];
+    const seen = new Set();
+    const newPosByIndex = {};
+    for (const [seat, sel] of seatMap) {
+      const idx = parseInt(sel.value, 10);
+      if (!Number.isInteger(idx) || idx < 0 || idx > 3) { alert("座位设置有误"); return; }
+      if (seen.has(idx)) { alert("座位重复，四人需各占一位"); return; }
+      seen.add(idx);
+      newPosByIndex[idx] = seat;
+    }
+    if (seen.size !== 4) { alert("请为四个位置都安排玩家"); return; }
+
+    baseSec = b; longSec = l;
+    baseInput.value = b; longInput.value = l;
+
+    players.forEach((p, i) => { p.pos = newPosByIndex[i]; updateAvatarPos(p); });
+    starterIndex = parseInt(starterSel.value, 10);
+    if (!Number.isInteger(starterIndex) || starterIndex < 0 || starterIndex > 3) starterIndex = 0;
+
+    resetTimers();
+    closeSettings();
+  }
+
+  // ========== 音频核心 ==========
+  let audioCtx = null;
+  const CN_AUDIO = {};
+  let preloadStarted = false;
+
+  function getAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      preloadCountdownAudio();
+    }
+    return audioCtx;
+  }
+
+  function ensureAudio() {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+
+  async function preloadCountdownAudio() {
+    if (preloadStarted || !audioCtx) return;
+    preloadStarted = true;
+
+    let ok = 0, fail = 0;
+    const entries = Object.entries(CN_FILES);
+    for (const [n, url] of entries) {
+      try {
+        const res = await fetch(url, { cache: "force-cache" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const arr = await res.arrayBuffer();
+        CN_AUDIO[n] = await audioCtx.decodeAudioData(arr);
+        ok++;
+        console.log("[倒数语音] 加载成功:", url);
+      } catch (e) {
+        fail++;
+        console.warn("[倒数语音] 加载失败:", url, e.message);
+      }
+    }
+
+    if (ok === 5) {
+      audioBadge.textContent = "语音 ✓ 已加载";
+      audioBadge.style.color = "#3ddc97";
+    } else if (ok > 0) {
+      audioBadge.textContent = "语音 " + ok + "/5 已加载";
+      audioBadge.style.color = "#ffb347";
+    } else {
+      audioBadge.textContent = "语音加载失败 · 仅音调";
+      audioBadge.style.color = "#ff8080";
+    }
+    setTimeout(() => { audioBadge.style.opacity = "0.45"; }, 3000);
+  }
+
+  function playCountdownTone(n) {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      if (n === 1) {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(TONE_FREQ[1], t);
+        gain.gain.setValueAtTime(0.10, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.start(t); osc.stop(t + 0.20);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(TONE_FREQ[n] || 880, t);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.start(t); osc.stop(t + 0.09);
+      }
+    } catch (e) {}
+  }
+
+  function playCountdownVoice(n) {
+    const ctx = ensureAudio();
+    if (ctx) {
+      const buf = CN_AUDIO[n];
+      if (buf) {
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const gain = ctx.createGain();
+          gain.gain.value = 0.9;
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(0);
+          return;
+        } catch (e) {}
+      }
+    }
+    // fallback：TTS（只在音频缺失时）
+    speakCountdown(n);
+  }
+
+  function timeoutBeep() {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(440, t);
+      osc.frequency.linearRampToValueAtTime(220, t + 0.4);
+      gain.gain.setValueAtTime(0.1, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      osc.start(t); osc.stop(t + 0.4);
+    } catch (e) {}
+  }
+
+  function speakCountdown(n) {
+    try {
+      if (!window.speechSynthesis) return;
+      const text = COUNTDOWN_WORDS[n];
+      if (!text) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN";
+      u.rate = 1.6;
+      u.pitch = 1.2;
+      u.volume = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function speakZhongshan() {
+    try {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance("中山公园");
+      u.lang = "zh-CN";
+      u.rate = 1.1;
+      u.pitch = 1.1;
+      u.volume = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function triggerTimeout(p) {
+    p.longMs = 0;
+    p.running = false;
+    p.timedOut = true;
+    p.titles += 1;
+    p.lastAlertSec = -1;
+    timeoutBeep();
+    setTimeout(() => speakZhongshan(), 0);
+    if (navigator.vibrate) navigator.vibrate([90, 50, 90]);
+    update();
+
+    const timeoutIdx = players.indexOf(p);
+    setTimeout(() => {
+      p.timedOut = false;
+      if (current === timeoutIdx && !p.running) {
+        current = nextSeatPlayer(timeoutIdx);
+        const np = players[current];
+        np.baseMs = baseSec * 1000;
+        np.timedOut = false;
+        np.running = false;
+        np.timeoutTriggered = false;
+        np.lastAlertSec = -1;
+      }
+      update();
+    }, 1200);
+  }
+
+  function tick(now) {
+    let changed = false;
+
+    players.forEach(p => {
+      if (!p.running) return;
+      changed = true;
+
+      const elapsed = now - p.startAt;
+      const totalMax = p.baseMs + p.longMs;
+
+      if (elapsed >= totalMax) {
+        if (!p.timeoutTriggered) {
+          p.timeoutTriggered = true;
+          triggerTimeout(p);
+        }
+        return;
+      }
+
+      const remainMs = elapsed < p.baseMs
+        ? p.baseMs - elapsed
+        : p.longMs - (elapsed - p.baseMs);
+      const remainSec = Math.ceil(remainMs / 1000);
+      if (remainSec > 0 && remainSec <= 5 && remainSec !== p.lastAlertSec) {
+        playCountdownTone(remainSec);
+        playCountdownVoice(remainSec);
+        p.lastAlertSec = remainSec;
+      }
+    });
+
+    if (changed) update();
+  }
+
+  function tickLoop(now) {
+    if (now - lastTickAt >= 30) {
+      lastTickAt = now;
+      tick(now);
+    }
+    requestAnimationFrame(tickLoop);
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      lastTickAt = 0;
+      tick(performance.now());
+    }
+  });
+
+  mainPanel.addEventListener("click", toggleMain);
+  document.getElementById("settingsBtn").addEventListener("click", function (e) {
+    e.stopPropagation(); openSettings();
+  });
+  document.getElementById("applyBtn").addEventListener("click", applySettings);
+  document.getElementById("resetBtn").addEventListener("click", resetTimers);
+  document.getElementById("closeBtn").addEventListener("click", closeSettings);
+  settingsPage.addEventListener("click", function (e) {
+    if (e.target === settingsPage) closeSettings();
+  });
+  [baseInput, longInput].forEach(inp => {
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); applySettings(); }
+    });
+  });
+
+  update();
+  requestAnimationFrame(tickLoop);
+
+  // 立即预加载（decodeAudioData 在 suspended 下也能跑）
+  getAudioCtx();
+})();
+</script>
+</body>
+</html>

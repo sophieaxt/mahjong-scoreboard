@@ -358,6 +358,9 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
   .cv-close button{min-height:36px}
 }
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-title" content="日麻记分牌">
 </head>
 <body>
 
@@ -638,7 +641,7 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
       setEnabled: function(v){ enabled = !!v; },
       setUrl: function(url){ audioUrl = (url || "").trim(); audioEl = null; },
       play: function(){ if (!enabled || !audioUrl) return; var el = initAudio(); if (!el) return; try { el.currentTime = 0; var p = el.play(); if (p && p.catch) p.catch(function(){}); } catch(e){} },
-      unlock: function(){ if (!unlocked){ unlocked = true; var el = initAudio(); if (el){ try { var oldVol = el.volume; el.volume = 0; var p = el.play(); if (p && p.then){ p.then(function(){ el.pause(); el.currentTime = 0; el.volume = oldVol; }).catch(function(){ el.volume = oldVol; }); } else { el.pause(); el.currentTime = 0; el.volume = oldVol; } } catch(e){} } } }
+      unlock: function(){ if (unlocked || !enabled || !audioUrl) return; unlocked = true; var el = initAudio(); if (!el) return; try { var oldVol = el.volume, oldMuted = el.muted; el.muted = true; el.volume = 0; var done = function(){ try { el.pause(); el.currentTime = 0; el.volume = oldVol; el.muted = oldMuted; } catch(e){} }; var p = el.play(); if (p && p.then){ p.then(done).catch(done); } else { done(); } } catch(e){} }
     };
   })();
 
@@ -1009,7 +1012,7 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
       hasDoubleRon: false, hasTripleRon: false,
       maxRonWinPts: 0, maxDealInLoss: 0, maxRenchanStreak: 0,
       maxMatchDealIn: 0, maxMatchRiichiDealIn: 0, maxMatchRounds: 0, minMatchSettle: 0,
-      hasZeroDealInMatch: false, hasComeback: false,
+      hasZeroDealInMatch: false, hasComeback: false, hasIronman: false,
       maxStuckStreak: 0, hasStuckStreak: false
     }; });
     var manualBase = [
@@ -1112,9 +1115,10 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
         if (records.length > stats[mi].maxMatchRounds) stats[mi].maxMatchRounds = records.length;
         if (matchDealIn[mi] > stats[mi].maxMatchDealIn) stats[mi].maxMatchDealIn = matchDealIn[mi];
         if (matchRiichiDealIn[mi] > stats[mi].maxMatchRiichiDealIn) stats[mi].maxMatchRiichiDealIn = matchRiichiDealIn[mi];
-        if (records.length >= 8 && matchDealIn[mi] === 0) stats[mi].hasZeroDealInMatch = true;
         var mp = (match.players || [])[mi];
-        if (mp && mp.rank === 1 && lowDeficit[mi] >= 80) stats[mi].hasComeback = true;
+        if (records.length >= 8 && matchDealIn[mi] === 0 && matchRiichi[mi] === 0 && matchWins[mi] > 0 && mp && mp.rank === 1) stats[mi].hasZeroDealInMatch = true;
+        if (mp && mp.rank === 1 && lowDeficit[mi] >= 100) stats[mi].hasComeback = true;
+        if (mp && records.length >= 12 && (Number(mp.settle) || 0) >= 120) stats[mi].hasIronman = true;
       }
     });
     // 连续 3 场三位或四位
@@ -1122,7 +1126,7 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
       var ps = match.players || [];
       for (var mi = 0; mi < 4; mi++){
         if (!stats[mi] || !ps[mi]) continue;
-        if (ps[mi].rank >= 3){ stats[mi].maxStuckStreak += 1; if (stats[mi].maxStuckStreak >= 3) stats[mi].hasStuckStreak = true; }
+        if (ps[mi].rank >= 3){ stats[mi].maxStuckStreak += 1; if (stats[mi].maxStuckStreak >= 4) stats[mi].hasStuckStreak = true; }
         else stats[mi].maxStuckStreak = 0;
       }
     });
@@ -1159,7 +1163,7 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
         maxMatchDealIn: st.maxMatchDealIn, maxMatchRiichiDealIn: st.maxMatchRiichiDealIn, maxMatchRounds: st.maxMatchRounds,
         minMatchSettle: st.minMatchSettle,
         hasZeroDealInMatch: st.hasZeroDealInMatch,
-        hasComeback: st.hasComeback, hasStuckStreak: st.hasStuckStreak,
+        hasComeback: st.hasComeback, hasIronman: st.hasIronman, hasStuckStreak: st.hasStuckStreak,
         maxStuckStreak: st.maxStuckStreak,
         // 额外原始计数供成就系统用
         winCount: st.winCount, tsumoCount: st.tsumoCount, ronCount: st.ronCount,
@@ -1984,17 +1988,17 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
     { id: "sp_renchan5", icon: "👑", name: "庄家の尊严", desc: "单场连续连庄 ≥5 次", check: function(p){ return p.maxRenchanStreak >= 5; } },
     { id: "sp_one_punch", icon: "🥊", name: "一拳超人", desc: "单局荣和得点 ≥ 192", check: function(p){ return p.maxRonWinPts >= 192; } },
     { id: "sp_thunder", icon: "🌩", name: "晴天霹雳", desc: "单局放铳失分 ≥ 96", check: function(p){ return p.maxDealInLoss >= 96; } },
-    { id: "sp_comeback", icon: "🪃", name: "绝地翻盘", desc: "单场曾落后 ≥80 分，最终一位", check: function(p){ return !!p.hasComeback; } },
+    { id: "sp_comeback", icon: "🪃", name: "绝地翻盘", desc: "单场曾落后 ≥100 分，最终一位", check: function(p){ return !!p.hasComeback; } },
     // 风格勋章
     { id: "sp_riichi_rush", icon: "🚀", name: "即立狂魔", desc: "生涯立直率 ≥ 25%（≥10 场）", check: function(p){ return p.matches >= 10 && p.riichiRate >= 0.25; } },
-    { id: "sp_ninja", icon: "🥷", name: "忍者之道", desc: "单场 0 放铳且完成 ≥8 局", check: function(p){ return !!p.hasZeroDealInMatch; } },
+    { id: "sp_ninja", icon: "🥷", name: "忍者之道", desc: "单场 ≥8 局：0 放铳、0 立直、有和牌且拿下一位", check: function(p){ return !!p.hasZeroDealInMatch; } },
     { id: "sp_tsumo_master", icon: "🀄", name: "自摸の匠", desc: "生涯自摸率 ≥ 30%（≥10 场）", check: function(p){ return p.matches >= 10 && p.tsumoRate >= 0.3; } },
-    { id: "sp_ironman", icon: "🛡️", name: "铁人", desc: "单场打满 ≥ 12 局", check: function(p){ return p.maxMatchRounds >= 12; } },
+    { id: "sp_ironman", icon: "🛡️", name: "铁人", desc: "单场 ≥12 局且结算 ≥ +120", check: function(p){ return !!p.hasIronman; } },
     // 反向幽默
     { id: "sp_autocannon", icon: "🤖", name: "全自动点炮机", desc: "单场立直时放铳 ≥ 4 次", check: function(p){ return p.maxMatchRiichiDealIn >= 4; } },
     { id: "sp_big_spender", icon: "📉", name: "散财机器", desc: "单场结算 ≤ -150", check: function(p){ return p.minMatchSettle <= -150; } },
-    { id: "sp_stuck", icon: "🏃", name: "陪跑多年", desc: "连续 3 场三位或四位", check: function(p){ return !!p.hasStuckStreak; } },
-    { id: "sp_fourth4", icon: "4️⃣", name: "四的执念", desc: "生涯四位次数 ≥ 4", check: function(p){ return !!(p.rankCount && p.rankCount[3] >= 4); } }
+    { id: "sp_stuck", icon: "🏃", name: "陪跑多年", desc: "连续 4 场三位或四位", check: function(p){ return !!p.hasStuckStreak; } },
+    { id: "sp_fourth4", icon: "4️⃣", name: "四的执念", desc: "生涯四位率 ≥ 25%（≥10 场）", check: function(p){ return p.matches >= 10 && !!(p.rankCount && p.rankCount[3] / p.matches >= 0.25); } }
   ];
 
   var currentAchPlayer = "p0";
@@ -2030,7 +2034,7 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
         maxMatchDealIn: p.maxMatchDealIn, maxMatchRiichiDealIn: p.maxMatchRiichiDealIn, maxMatchRounds: p.maxMatchRounds,
         minMatchSettle: p.minMatchSettle,
         hasZeroDealInMatch: p.hasZeroDealInMatch,
-        hasComeback: p.hasComeback, hasStuckStreak: p.hasStuckStreak
+        hasComeback: p.hasComeback, hasIronman: p.hasIronman, hasStuckStreak: p.hasStuckStreak
       };
     });
     return { personal: personal };
@@ -2404,6 +2408,11 @@ body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color
   document.addEventListener("click", function once(){ Sound.unlock(); document.removeEventListener("click", once); }, { capture: true });
   render();
 })();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+}
 </script>
 </body>
 </html>

@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>日麻记分牌</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif}
+:root{--bg:#0a0e1a;--bg2:#162236;--card:#1a2236;--line:#2a3448;--text:#e8edf5;--muted:#8896ab;--accent:#f59e0b;--gold:#fbbf24;--green:#22c55e;--red:#ef4444}
+body{background:radial-gradient(circle at top,var(--bg2) 0%,var(--bg) 70%);color:var(--text);user-select:none;-webkit-user-select:none}
+.stage{position:relative;height:100%;display:flex;flex-direction:column;gap:1vh;padding:1vh 1vw}
+#mainHeader{display:flex;justify-content:center;align-items:stretch;gap:.8vw;height:7.5vh;flex-shrink:0}
+.chip{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:.8vh 1.4vw;border-radius:1.1vh;min-width:8vw;background:linear-gradient(135deg,rgba(26,34,54,.95),rgba(20,28,46,.95));border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.chip .label{font-size:1.3vh;color:var(--muted);letter-spacing:.1vw;margin-bottom:.3vh;font-weight:500}
+.chip .value{font-size:2.8vh;font-weight:900;color:var(--text);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip .value small{font-size:1.5vh;color:var(--accent);font-weight:800;margin-left:.3vw}
+.chip.dealer{border-color:rgba(245,158,11,.6);background:linear-gradient(135deg,rgba(58,42,16,.95),rgba(40,28,10,.95));box-shadow:0 2px 12px rgba(245,158,11,.25)}
+.chip.dealer .value{color:var(--accent)}
+.chip.riichi-chip{border-color:rgba(239,68,68,.5);background:linear-gradient(135deg,rgba(42,10,16,.95),rgba(28,8,12,.95))}
+.chip.riichi-chip .value{color:var(--red)}
+.chip.total-chip.warn .value{color:var(--red)}
+.main-area{flex:1;min-height:0;position:relative;display:flex}
+#grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1vh 1vw;flex:1;min-height:0}
+.player{position:relative;background:linear-gradient(135deg,rgba(26,34,54,.95),rgba(18,24,40,.95));border:2px solid var(--line);border-radius:1.8vh;padding:1.2vh 1.4vw;display:flex;flex-direction:column;gap:.8vh;overflow:hidden;transition:all .25s}
+.player.mode-active{cursor:pointer}
+.player.pos-0{grid-column:1;grid-row:1}
+.player.pos-1{grid-column:1;grid-row:2}
+.player.pos-2{grid-column:2;grid-row:2}
+.player.pos-3{grid-column:2;grid-row:1}
+.player.dealer{background:linear-gradient(135deg,rgba(58,42,16,.95),rgba(40,28,10,.95));border-color:rgba(245,158,11,.8);box-shadow:0 0 2vh rgba(245,158,11,.25),inset 0 0 1.5vh rgba(245,158,11,.05)}
+.player.riichi{background:linear-gradient(135deg,rgba(42,10,16,.95),rgba(30,8,12,.95));border-color:var(--red);box-shadow:0 0 2vh rgba(239,68,68,.35),inset 0 0 1.5vh rgba(239,68,68,.08);animation:riichi-pulse 2.4s ease-in-out infinite}
+@keyframes riichi-pulse{0%,100%{box-shadow:0 0 2vh rgba(239,68,68,.35),inset 0 0 1.5vh rgba(239,68,68,.08)}50%{box-shadow:0 0 3.2vh rgba(239,68,68,.6),inset 0 0 2vh rgba(239,68,68,.12)}}
+.player.riichi::before{content:"";position:absolute;top:0;left:0;right:0;height:.6vh;background:linear-gradient(90deg,transparent,var(--red),transparent);box-shadow:0 0 1.5vh var(--red)}
+.player.dealer.riichi{background:linear-gradient(135deg,rgba(58,26,24,.95),rgba(40,18,16,.95));border-color:rgba(245,158,11,.9);box-shadow:0 0 2.5vh rgba(245,158,11,.4),0 0 3.5vh rgba(239,68,68,.3);animation:none}
+.player.selected-winner{border-color:var(--green)!important;background:linear-gradient(135deg,rgba(22,101,52,.9),rgba(15,60,35,.95))!important;box-shadow:0 0 3vh rgba(34,197,94,.55),inset 0 0 1.5vh rgba(34,197,94,.1)!important}
+.player.selected-loser{border-color:var(--red)!important;background:linear-gradient(135deg,rgba(127,29,29,.9),rgba(80,15,15,.95))!important;box-shadow:0 0 3vh rgba(239,68,68,.55),inset 0 0 1.5vh rgba(239,68,68,.1)!important}
+.player.selected-tenpai{border-color:#3b82f6!important;background:linear-gradient(135deg,rgba(30,58,138,.9),rgba(15,30,80,.95))!important;box-shadow:0 0 3vh rgba(59,130,246,.55),inset 0 0 1.5vh rgba(59,130,246,.1)!important}
+.card-header{display:flex;align-items:center;gap:.6vw;position:relative;z-index:1}
+.wind-badge{width:4.5vh;height:4.5vh;border-radius:50%;font-size:2.5vh;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:2px solid rgba(255,255,255,.2);box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 -2px 5px rgba(0,0,0,.2);text-shadow:0 2px 4px rgba(0,0,0,.3)}
+.wind-badge.wind-E{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+.wind-badge.wind-S{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff}
+.wind-badge.wind-W{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff}
+.wind-badge.wind-N{background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff}
+.name{font-size:2.2vh;font-weight:800;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player.dealer .name{color:var(--accent)}
+.player.riichi .name{color:#fca5a5}
+.settle-mini{font-size:1.4vh;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0;padding:.2vh .5vw;border-radius:.5vh;white-space:nowrap}
+.settle-mini.pos{color:var(--green);background:rgba(34,197,94,.12)}
+.settle-mini.neg{color:var(--red);background:rgba(239,68,68,.12)}
+.settle-mini:not(.pos):not(.neg){color:var(--muted);background:rgba(255,255,255,.04)}
+.badge-tag{font-size:1.2vh;font-weight:900;padding:.3vh .6vw;border-radius:.5vh;letter-spacing:.1vw;flex-shrink:0}
+.dealer-badge{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1208}
+.riichi-badge{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+.winner-badge{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff}
+.loser-badge{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff}
+.tenpai-badge{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff}
+.card-body{display:flex;align-items:center;justify-content:space-between;gap:1vw;flex:1;min-height:0;position:relative}
+.pts{font-size:8.5vh;font-weight:900;line-height:1;letter-spacing:-.2vw;font-variant-numeric:tabular-nums;text-shadow:0 3px 12px rgba(0,0,0,.5);flex:1;min-width:0;display:flex;align-items:center}
+.pts.neg{color:var(--red);font-size:7vh}
+.avatar{width:7.5vh;height:7.5vh;border-radius:50%;font-size:3.8vh;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;border:3px solid rgba(255,255,255,.15);box-shadow:0 4px 14px rgba(0,0,0,.5);flex-shrink:0}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.player.dealer .avatar{border-color:rgba(245,158,11,.85);box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 1.8vh rgba(245,158,11,.4)}
+.player.riichi .avatar{border-color:rgba(239,68,68,.85);box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 1.8vh rgba(239,68,68,.4)}
+.han-picker{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:.4vh;min-height:0;padding:0}
+.hp-top{display:flex;gap:.6vw;align-items:center;flex-shrink:0}
+.hp-input{flex:1;font-size:3.5vh;font-weight:900;text-align:center;background:rgba(0,0,0,.45);border:2px solid rgba(34,197,94,.6);color:#fff;border-radius:.8vh;padding:.3vh 0;min-width:0;font-variant-numeric:tabular-nums;font-family:inherit}
+.hp-input::-webkit-outer-spin-button,.hp-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.hp-input{-moz-appearance:textfield}
+.hp-input::placeholder{color:rgba(255,255,255,.4);font-size:1.8vh;font-weight:700}
+.hp-input:focus{outline:none;border-color:var(--green);box-shadow:0 0 1.5vh rgba(34,197,94,.6)}
+.hp-tier{font-size:1.7vh;font-weight:800;color:var(--gold);white-space:nowrap;min-width:5vh;text-align:center;background:rgba(251,191,36,.15);padding:.4vh .6vw;border-radius:.5vh;border:1px solid rgba(251,191,36,.4)}
+.hp-close{width:3.8vh;height:3.8vh;border-radius:50%;background:rgba(239,68,68,.7);border:2px solid rgba(239,68,68,.9);color:#fff;font-size:2vh;font-weight:900;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1}
+.hp-close:active{transform:scale(.9)}
+.hp-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:.5vw;flex:1;min-height:0}
+.hp-quick button{font-size:1.7vh;font-weight:800;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:.6vh;cursor:pointer;padding:.3vh .2vw;transition:all .15s;font-family:inherit;line-height:1;min-height:0}
+.hp-quick button:active{transform:scale(.93);background:rgba(255,255,255,.3)}
+.hp-quick button.han-active{background:var(--gold);color:#111;border-color:var(--gold);box-shadow:0 0 1vh rgba(251,191,36,.6)}
+/* ★ 役满复选框 */
+.hp-yak-wrap{
+  flex:1;
+  min-height:4vh;
+  overflow-y:auto;
+  border:1px solid rgba(251,191,36,.3);
+  border-radius:.6vh;
+  padding:.4vh .5vw;
+  background:rgba(0,0,0,.3);
+  margin-bottom:.3vh;
+  -webkit-overflow-scrolling:touch;
+}
+.hp-yak-checkboxes{display:grid;grid-template-columns:repeat(2,1fr);gap:.3vh .4vw}
+.hp-yak-checkboxes label{
+  display:flex;align-items:center;gap:.3vw;
+  font-size:1.1vh;color:#fcd34d;font-weight:600;
+  padding:.3vh .3vw;
+  background:rgba(251,191,36,.08);
+  border:1px solid rgba(251,191,36,.25);
+  border-radius:.4vh;
+  cursor:pointer;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  min-height:2.2vh;
+}
+.hp-yak-checkboxes label.checked{
+  background:rgba(251,191,36,.45);
+  border-color:var(--gold);
+  color:#fff;
+  font-weight:800;
+  box-shadow:0 0 1vh rgba(251,191,36,.5);
+}
+.hp-yak-checkboxes input[type="checkbox"]{
+  width:1.4vh;height:1.4vh;margin:0;
+  accent-color:#fbbf24;
+  flex-shrink:0;
+}
+.hp-yak-checkboxes label.disabled{
+  background:rgba(255,255,255,.03);
+  border-color:rgba(255,255,255,.12);
+  color:#5b6678;
+  cursor:not-allowed;
+  opacity:.42;
+  box-shadow:none;
+}
+.hp-yak-checkboxes label.disabled input[type="checkbox"]{
+  cursor:not-allowed;
+}
+.han-picker.has-yakuman .hp-quick{display:none}
+.card-footer{display:flex;align-items:center;gap:.8vw;padding-top:.8vh;border-top:1px solid rgba(255,255,255,.08);min-height:5vh;flex-shrink:0}
+.rank{font-size:1.8vh;font-weight:900;color:var(--muted);flex-shrink:0;letter-spacing:.05vw}
+.rank.r1{color:var(--gold)}
+.rank.r4{color:#5a6478}
+.footer-btn{flex:1;padding:1.2vh 1.5vw;font-size:2vh;border-radius:1vh;font-weight:800;cursor:pointer;transition:all .15s;border:2px solid var(--line);background:rgba(255,255,255,.1);color:var(--text);min-height:5vh;display:flex;align-items:center;justify-content:center;letter-spacing:.1vw;line-height:1}
+.footer-btn:active{transform:scale(.95)}
+.footer-btn.riichi-on{background:var(--riichi);border-color:var(--riichi);color:#fff;box-shadow:0 0 1.5vh rgba(239,68,68,.5)}
+.footer-btn.loser-btn{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5);color:#fca5a5}
+.footer-btn.loser-on{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 1.5vh rgba(239,68,68,.5)}
+.footer-btn.tenpai-on{background:#3b82f6;border-color:#3b82f6;color:#fff;box-shadow:0 0 1.5vh rgba(59,130,246,.5)}
+.footer-status{flex:1;text-align:center;font-size:1.9vh;font-weight:800;letter-spacing:.05vw;line-height:1;padding:1.2vh 0}
+.footer-status.auto{color:var(--gold)}
+#matchSummary,#daySummary,#careerView{display:none;flex:1;min-height:0;flex-direction:column;gap:1.2vh;padding:1vh;overflow:hidden}
+#matchSummary.show,#daySummary.show,#careerView.show{display:flex}
+.ms-header{text-align:center;flex-shrink:0}
+.ms-title{font-size:3.5vh;font-weight:900;color:var(--gold);letter-spacing:.25vw;text-shadow:0 0 4vh rgba(251,191,36,.5);margin-bottom:.5vh}
+.ms-subtitle{font-size:1.8vh;color:var(--muted);font-weight:600}
+.ms-list{flex:1;display:flex;flex-direction:column;gap:.9vh;min-height:0}
+.ms-row{flex:1;display:flex;align-items:center;gap:1.5vw;padding:1.2vh 2vw;background:linear-gradient(135deg,rgba(26,34,54,.95),rgba(18,24,40,.95));border:2px solid var(--line);border-radius:1.4vh;position:relative;overflow:hidden}
+.ms-row.rank1{flex:1.3;border-color:var(--gold);background:linear-gradient(135deg,rgba(58,42,16,.95),rgba(40,28,10,.95));box-shadow:0 0 4vh rgba(251,191,36,.5),inset 0 0 3vh rgba(251,191,36,.08)}
+.ms-rank{width:7vh;height:7vh;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:4vh;font-weight:900;flex-shrink:0;background:var(--card);color:var(--muted);border:2px solid var(--line);font-variant-numeric:tabular-nums}
+.ms-row.rank1 .ms-rank{width:10vh;height:10vh;font-size:5.5vh;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1208;border-color:var(--gold);box-shadow:0 0 3vh rgba(251,191,36,.7)}
+.ms-trophy{font-size:8vh;flex-shrink:0;line-height:1;filter:drop-shadow(0 0 2vh rgba(251,191,36,.8))}
+.ms-row.rank1 .ms-trophy{font-size:11vh}
+.ms-avatar{width:8vh;height:8vh;border-radius:50%;font-size:4vh;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;flex-shrink:0;border:3px solid rgba(255,255,255,.15);box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.ms-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.ms-row.rank1 .ms-avatar{width:11vh;height:11vh;font-size:5.5vh;border-color:var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 3vh rgba(251,191,36,.6)}
+.ms-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.5vh}
+.ms-name{font-size:2.8vh;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-row.rank1 .ms-name{color:var(--gold);font-size:3.6vh}
+.ms-pts{font-size:1.6vh;color:var(--muted);font-weight:600}
+.ms-row.rank1 .ms-pts{font-size:2vh;color:#fcd34d}
+.ms-settle{font-size:5.5vh;font-weight:900;line-height:1;letter-spacing:-.15vw;font-variant-numeric:tabular-nums;text-shadow:0 3px 12px rgba(0,0,0,.5);flex-shrink:0;text-align:right}
+.ms-settle.pos{color:var(--green)}
+.ms-settle.neg{color:var(--red)}
+.ms-row.rank1 .ms-settle{font-size:8vh;color:var(--gold)}
+/* 高瘦竖屏（如 iPad Air 820×1180）下冠军行元素同时受 vw 约束，防止名字列被挤成省略号 */
+.ms-row.rank1 .ms-rank{width:min(10vh,9vw);height:min(10vh,9vw);font-size:min(5.5vh,5vw)}
+.ms-row.rank1 .ms-trophy{font-size:min(11vh,9vw)}
+.ms-row.rank1 .ms-avatar{width:min(11vh,9.5vw);height:min(11vh,9.5vw);font-size:min(5.5vh,5vw)}
+.ms-row.rank1 .ms-settle{font-size:min(8vh,7vw)}
+.ms-row.rank1 .ms-name{font-size:min(3.6vh,4.6vw)}
+.ms-new-btn{margin-top:1vh;padding:1.2vh 2vw;font-size:1.8vh;font-weight:800;background:var(--accent);color:#111;border:none;border-radius:.9vh;cursor:pointer;align-self:center}
+#daySummary::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,rgba(251,191,36,.18) 0%,transparent 60%);pointer-events:none}
+.confetti{position:absolute;top:-10vh;font-size:3vh;animation:confetti-fall linear infinite;pointer-events:none;z-index:0}
+@keyframes confetti-fall{0%{transform:translateY(-10vh) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+.ds-header{text-align:center;flex-shrink:0;position:relative;z-index:2}
+.ds-crown{font-size:7vh;line-height:1;margin-bottom:.5vh;filter:drop-shadow(0 0 3vh rgba(251,191,36,.9))}
+.ds-title{font-size:4.5vh;font-weight:900;color:var(--gold);letter-spacing:.5vw;text-shadow:0 0 4vh rgba(251,191,36,.7),0 4px 8px rgba(0,0,0,.5);margin-bottom:.5vh;background:linear-gradient(135deg,#fbbf24,#f59e0b,#fbbf24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ds-subtitle{font-size:1.6vh;color:var(--muted);font-weight:600}
+.champion-area{flex:1.3;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;min-height:0}
+.champion-card{display:flex;align-items:center;gap:2vw;padding:2vh 3vw;background:linear-gradient(135deg,rgba(58,42,16,.98),rgba(40,28,10,.98));border:3px solid var(--gold);border-radius:2.2vh;box-shadow:0 0 6vh rgba(251,191,36,.6),inset 0 0 3vh rgba(251,191,36,.15);position:relative;max-width:90%}
+.champion-avatar{width:17vh;height:17vh;border-radius:50%;font-size:9vh;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;flex-shrink:0;border:5px solid var(--gold);box-shadow:0 0 4vh rgba(251,191,36,.8),inset 0 0 3vh rgba(251,191,36,.3)}
+.champion-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.champion-info{display:flex;flex-direction:column;gap:.8vh;min-width:0}
+.champion-title{font-size:1.8vh;color:#fcd34d;font-weight:800;letter-spacing:.3vw}
+.champion-name{font-size:4.5vh;font-weight:900;color:var(--gold);text-shadow:0 0 3vh rgba(251,191,36,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.champion-score{font-size:9vh;font-weight:900;line-height:1;letter-spacing:-.2vw;font-variant-numeric:tabular-nums;color:var(--gold);text-shadow:0 0 4vh rgba(251,191,36,.6)}
+.champion-stats{font-size:1.8vh;color:#fcd34d;font-weight:600;display:flex;gap:1.5vw;flex-wrap:wrap}
+.champion-stats b{color:var(--gold);font-size:2.2vh}
+.runners-area{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2vw;min-height:0;position:relative;z-index:2}
+.runner-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;padding:1.2vh .8vw;background:linear-gradient(135deg,rgba(26,34,54,.95),rgba(18,24,40,.95));border:2px solid var(--line);border-radius:1.4vh;position:relative}
+.runner-card.rank2{border-color:#c0c0c0;box-shadow:0 0 2vh rgba(192,192,192,.3)}
+.runner-card.rank3{border-color:#cd7f32;box-shadow:0 0 2vh rgba(205,127,50,.3)}
+.runner-card.rank4{border-color:#6b7280}
+.runner-rank{position:absolute;top:.8vh;right:.8vw;font-size:1.8vh;font-weight:900;padding:.3vh .8vw;border-radius:.5vh;background:var(--line);color:var(--text)}
+.runner-card.rank2 .runner-rank{background:linear-gradient(135deg,#e5e7eb,#9ca3af);color:#1a1208}
+.runner-card.rank3 .runner-rank{background:linear-gradient(135deg,#d97706,#92400e);color:#fff}
+.runner-card.rank4 .runner-rank{background:#4b5563;color:#e5e7eb}
+.runner-avatar{width:8vh;height:8vh;border-radius:50%;font-size:4vh;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;flex-shrink:0;border:2px solid rgba(255,255,255,.2);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.runner-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.runner-card.rank2 .runner-avatar{border-color:#e5e7eb}
+.runner-card.rank3 .runner-avatar{border-color:#d97706}
+.runner-name{font-size:2.2vh;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.runner-score{font-size:4vh;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.runner-score.pos{color:var(--green)}
+.runner-score.neg{color:var(--red)}
+.runner-stats{font-size:1.4vh;color:var(--muted);text-align:center}
+.runner-stats b{color:var(--text)}
+.ds-actions{text-align:center;padding-top:1vh;position:relative;z-index:2}
+.ds-actions button{margin:0 .5vw;padding:1vh 1.6vw;font-size:1.6vh;font-weight:700;border-radius:.8vh;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.ds-actions button.ok{background:var(--accent);color:#111;border-color:var(--accent)}
+.cv-header{text-align:center;flex-shrink:0}
+.cv-title{font-size:3.5vh;font-weight:900;color:var(--gold);letter-spacing:.3vw;text-shadow:0 0 4vh rgba(251,191,36,.5)}
+.cv-sub{font-size:1.5vh;color:var(--muted);margin-top:.5vh}
+.cv-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1vh 1vw;min-height:0}
+.cv-card{background:linear-gradient(135deg,rgba(26,34,54,.95),rgba(18,24,40,.95));border:2px solid var(--line);border-radius:1.8vh;padding:1.2vh 1.2vw;display:flex;flex-direction:column;gap:.5vh;overflow:hidden}
+.cv-top{display:flex;align-items:center;gap:1vw}
+.cv-avatar{width:6.5vh;height:6.5vh;border-radius:50%;font-size:3.2vh;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;border:2px solid rgba(255,255,255,.15);box-shadow:0 4px 12px rgba(0,0,0,.5);flex-shrink:0}
+.cv-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.cv-name{font-size:2.2vh;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-settle{font-size:4vh;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.cv-settle.pos{color:var(--green)}
+.cv-settle.neg{color:var(--red)}
+.cv-stats{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:.2vh 1.2vw;font-size:1.3vh;align-content:start;overflow-y:auto}
+.cv-stat{display:flex;justify-content:space-between;padding:.2vh 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.cv-stat .k{color:var(--muted)}
+.cv-stat .v{color:var(--text);font-weight:700}
+.cv-stat .v.hi{color:var(--gold)}
+.cv-power-row{display:flex;gap:.4vw;justify-content:space-around;margin-top:.3vh;padding:.4vh 0;border-top:1px solid rgba(255,255,255,.08)}
+.cv-power{display:inline-flex;align-items:center;gap:.25vw;font-size:1.2vh;font-weight:800;padding:.2vh .5vw;border-radius:.4vh;white-space:nowrap}
+.cv-power.atk{color:#ef4444;background:rgba(239,68,68,.15)}
+.cv-power.def{color:#3b82f6;background:rgba(59,130,246,.15)}
+.cv-power.speed{color:#a855f7;background:rgba(168,85,247,.15)}
+.s-badge{display:inline-flex;align-items:center;gap:.2vw;margin-left:.25vw;padding:.08vh .4vw;border-radius:999px;font-size:1.02vh;font-weight:900;line-height:1.2;color:#3a2502;background:linear-gradient(135deg,#fff7c2 0%,#fde68a 30%,#fbbf24 65%,#f59e0b 100%);border:1px solid #fff1a8;text-shadow:0 1px 0 rgba(255,255,255,.55);box-shadow:0 0 5px rgba(251,191,36,.9),0 0 12px rgba(245,158,11,.65),inset 0 0 4px rgba(255,255,255,.7);animation:sBadgeGlow 1.5s ease-in-out infinite alternate}
+.s-badge-ico{display:inline-block;font-size:1.18em;line-height:1}
+.s-badge-ico.gold-tint{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-8deg) brightness(1.12) drop-shadow(0 0 2px rgba(255,215,64,.95))}
+.s-badge-ico.gold-glow-emoji{filter:sepia(.35) saturate(1.5) brightness(1.08) drop-shadow(0 0 2px rgba(255,215,64,.95))}
+@keyframes sBadgeGlow{from{box-shadow:0 0 4px rgba(251,191,36,.85),0 0 10px rgba(245,158,11,.55),inset 0 0 4px rgba(255,255,255,.7)}to{box-shadow:0 0 8px rgba(255,215,64,1),0 0 18px rgba(251,146,0,.9),0 0 30px rgba(251,191,36,.55),inset 0 0 6px rgba(255,255,255,.9);filter:brightness(1.08)}}
+.cv-yak-badges{margin-top:.3vh;font-size:1.1vh;color:#fcd34d;text-align:center;font-weight:700;line-height:1.4;word-break:break-word;white-space:normal}
+.cv-tobi-badge{text-align:center;font-size:1.3vh;color:#fca5a5;font-weight:800;padding:.3vh .6vw;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);border-radius:.5vh;margin:.4vh 0}
+.cv-close{text-align:center;padding-top:1vh}
+.cv-close button{padding:1vh 2vw;font-size:1.6vh;font-weight:700;border-radius:.8vh;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text)}
+#controlBar{flex-shrink:0;background:linear-gradient(135deg,rgba(26,34,54,.98),rgba(18,24,40,.98));border:1px solid var(--line);border-radius:1.5vh;padding:1vh 1.2vw;display:flex;flex-direction:column;gap:.8vh;box-shadow:0 -2px 12px rgba(0,0,0,.4)}
+.mode-tabs{display:flex;gap:.5vw}
+.mode-tabs button{flex:1;padding:1.3vh .8vw;font-size:2vh;font-weight:800;background:rgba(255,255,255,.05);border:2px solid var(--line);color:var(--muted);border-radius:1vh;cursor:pointer;transition:all .15s;letter-spacing:.15vw;min-height:5.5vh}
+.mode-tabs button.active{background:var(--accent);border-color:var(--accent);color:#111;box-shadow:0 0 1.5vh rgba(245,158,11,.5)}
+.mode-tabs button.active[data-mode="ron"]{background:#ef4444;border-color:#ef4444;color:#fff;box-shadow:0 0 1.5vh rgba(239,68,68,.55)}
+.mode-tabs button.active[data-mode="tsumo"]{background:#3b82f6;border-color:#3b82f6;color:#fff;box-shadow:0 0 1.5vh rgba(59,130,246,.55)}
+.mode-tabs button.active[data-mode="draw"]{background:#6b7280;border-color:#6b7280;color:#fff;box-shadow:0 0 1.5vh rgba(107,114,128,.55)}
+.tool-btns{display:flex;gap:.4vw}
+.tool-btns button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2vh;padding:.5vh .4vw;min-width:0;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:.7vh;cursor:pointer;transition:all .15s;line-height:1}
+.tool-btns button .ico{font-size:1.9vh;line-height:1}
+.tool-btns button .lbl{font-size:1vh;font-weight:700;letter-spacing:.03vw;white-space:nowrap}
+.tool-btns button:active{transform:scale(.92)}
+.tool-btns button.end-day{background:rgba(127,29,29,.5);border-color:#dc2626;color:#fca5a5}
+.tool-btns button.end-day.new-day{background:rgba(20,83,45,.5);border-color:#22c55e;color:#86efac}
+.tool-btns button:disabled{opacity:.35;cursor:not-allowed}
+.input-row{display:flex;gap:.6vw;align-items:center;flex-wrap:wrap}
+.winners-info{display:flex;gap:.5vw;align-items:center;flex:1;min-width:0;flex-wrap:wrap}
+.hint-text{font-size:1.4vh;color:var(--muted);font-style:italic;flex:1;min-width:0}
+.note-input{flex:1;min-width:8vw;padding:.7vh .8vw;font-size:1.4vh;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:.7vh}
+.submit-btn{padding:.8vh 1.4vw;font-size:1.6vh;font-weight:800;background:var(--accent);color:#111;border:none;border-radius:.7vh;cursor:pointer;transition:all .15s;flex-shrink:0}
+.submit-btn:active{transform:scale(.95)}
+.submit-btn:disabled{opacity:.35;cursor:not-allowed;background:#6b7280}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:none;align-items:flex-end}
+.modal.open{display:flex}
+.modal .sheet{width:100%;max-height:88vh;overflow-y:auto;background:linear-gradient(135deg,#0f1520,#0a0e1a);border-radius:2vh 2vh 0 0;padding:2vh 2vw calc(2vh + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.modal h2{margin:0 0 1.5vh;font-size:2.4vh;color:var(--gold);letter-spacing:.1vw}
+.modal .actions{display:flex;gap:1vw;margin-top:1.5vh}
+.modal .actions button{flex:1;padding:1.2vh;font-size:1.7vh;font-weight:700;border:none;border-radius:.7vh;cursor:pointer}
+.modal .actions .ok{background:var(--accent);color:#111}
+.modal .actions .cancel{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.field{margin-bottom:1.2vh}
+.field label{display:block;font-size:1.4vh;color:var(--muted);margin-bottom:.4vh}
+.field input,.field select{width:100%;padding:.9vh 1vw;font-size:1.6vh;background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:.7vh}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.8vw}
+.hint{font-size:1.3vh;color:var(--muted);margin-top:.5vh;line-height:1.5}
+.toggle{display:flex;align-items:center;gap:1vw;font-size:1.5vh;color:var(--text);cursor:pointer;padding:1vh;background:var(--card);border:1px solid var(--line);border-radius:.7vh}
+.toggle input{width:2.5vh;height:2.5vh;margin:0}
+.wind-preview-box{background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.3);border-radius:.7vh;padding:1vh 1vw;margin-top:.6vh;font-size:1.4vh;color:#22d3ee;font-weight:600}
+.flip-btn{width:100%;margin-top:.6vh;padding:1vh;font-size:1.4vh;background:rgba(34,211,238,.15);border:1px solid rgba(34,211,238,.5);color:#22d3ee;border-radius:.7vh;font-weight:700;cursor:pointer}
+.player-settings-block{border:1px solid var(--line);border-radius:1vh;padding:1vh 1.2vw;margin-bottom:1vh;background:rgba(255,255,255,.02)}
+.player-settings-block .grid2{margin-bottom:0}
+.avatar-preview{display:flex;align-items:center;gap:1vw;margin-top:.6vh}
+.avatar-preview .avatar-sm{width:5vh;height:5vh;font-size:2.5vh;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800;overflow:hidden;background:#2a3448;color:#e2e8f0;border:1px solid rgba(255,255,255,.08)}
+.avatar-preview .avatar-sm img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-preview .preview-text{font-size:1.3vh;color:var(--muted)}
+.history-item{border:1px solid var(--line);border-radius:1vh;padding:1.2vh 1.5vw;margin-bottom:1vh;background:rgba(255,255,255,.02)}
+.history-item .hi-head{display:flex;justify-content:space-between;align-items:baseline;font-size:1.4vh;color:var(--muted);margin-bottom:.8vh}
+.history-item .hi-reason{color:#fca5a5;font-weight:700;font-size:1.3vh}
+.history-item .hi-player{display:flex;justify-content:space-between;padding:.4vh 0;font-size:1.6vh}
+.history-item .hi-rank1{color:var(--gold);font-weight:700}
+.history-item .hi-settle-pos{color:var(--green)}
+.history-item .hi-settle-neg{color:var(--red)}
+.history-empty{text-align:center;color:var(--muted);padding:3vh;font-size:1.6vh}
+.rec-list{max-height:60vh;overflow-y:auto}
+.rec{display:flex;justify-content:space-between;align-items:flex-start;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:.8vh;padding:.8vh 1vw;margin-bottom:.6vh;font-size:1.3vh}
+.rec .meta{flex:1;min-width:0}
+.rec .round{font-weight:700;color:var(--accent)}
+.rec .chg{color:var(--muted);margin-top:.3vh;word-break:break-all;font-size:1.2vh}
+.rec .tag{display:inline-block;padding:.1vh .5vw;border-radius:.4vh;font-size:1.1vh;margin-left:.3vw;background:#334155;color:#cbd5e1}
+.rec .tag.renchan{background:#14532d;color:#86efac}
+.rec .tag.riichi{background:#7f1d1d;color:#fca5a5}
+.rec .tag.win{background:#14532d;color:#86efac}
+.rec .tag.draw{background:#334155;color:#cbd5e1}
+.rec .tag.tsumo{background:#1e3a8a;color:#93c5fd}
+.rec .tag.han{background:#78350f;color:#fcd34d}
+.rec .tag.yakuman{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1208;font-weight:800}
+.rec button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:.6vh;padding:.3vh .8vw;font-size:1.2vh;flex-shrink:0;margin-left:.8vw;cursor:pointer}
+.ach-tabs{display:flex;gap:.4vw;margin-bottom:.8vh}
+.ach-tabs button{flex:1;padding:.7vh .4vw;font-size:1.5vh;font-weight:700;background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:.7vh;cursor:pointer}
+.ach-tabs button.active{background:var(--accent);color:#111;border-color:var(--accent)}
+.ach-progress{text-align:center;font-size:1.4vh;color:var(--muted);margin-bottom:1vh;padding:.8vh;background:rgba(255,255,255,.03);border-radius:.6vh}
+.ach-progress b{color:var(--gold);font-weight:800}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(16vh,1fr));gap:.8vw;max-height:50vh;overflow-y:auto;padding-right:.3vw}
+.ach-card{padding:1vh .8vw;background:var(--card);border:1px solid var(--line);border-radius:.9vh;display:flex;flex-direction:column;gap:.3vh;transition:all .2s}
+.ach-card.locked{opacity:.45}
+.ach-card.unlocked{border-color:var(--gold);background:linear-gradient(135deg,rgba(58,42,16,.6),rgba(40,28,10,.6));box-shadow:0 0 1.5vh rgba(251,191,36,.25)}
+.ach-card .ach-icon{font-size:3vh;line-height:1}
+.ach-card .ach-name{font-size:1.5vh;font-weight:800;color:var(--text);line-height:1.2}
+.ach-card.unlocked .ach-name{color:var(--gold)}
+.ach-card .ach-desc{font-size:1.1vh;color:var(--muted);line-height:1.35}
+.cannon-shell{position:fixed;font-size:6vh;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 0 2vh rgba(239,68,68,.9));animation:cannon-fly .6s cubic-bezier(0.5,0,1,1) forwards}
+@keyframes cannon-fly{0%{transform:translate(-50%,-50%) scale(1) rotate(0deg)}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0.5) rotate(720deg)}}
+.explosion-big{position:fixed;font-size:20vh;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 0 5vh rgba(239,68,68,1));animation:explode-big .9s ease-out forwards}
+@keyframes explode-big{0%{transform:translate(-50%,-50%) scale(0.2);opacity:1}40%{transform:translate(-50%,-50%) scale(1.6);opacity:1}100%{transform:translate(-50%,-50%) scale(3);opacity:0}}
+.explosion-particle{position:fixed;font-size:3.5vh;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 0 1.5vh rgba(239,68,68,.8));animation:explode-particle 1s ease-out forwards}
+@keyframes explode-particle{0%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(calc(-50% + var(--px)),calc(-50% + var(--py))) scale(0);opacity:0}}
+.coin-fly{position:fixed;font-size:6vh;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 0 1.8vh rgba(251,191,36,.95));animation:coin-fly .7s cubic-bezier(0.5,0,0.75,0) forwards}
+@keyframes coin-fly{0%{transform:translate(-50%,-50%) scale(0.4);opacity:0}15%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.3);opacity:0.9}}
+.coin-float{position:fixed;font-size:6vh;font-weight:900;color:#fbbf24;z-index:9999;pointer-events:none;text-shadow:0 0 2vh rgba(251,191,36,.8),0 2px 8px rgba(0,0,0,.6);transform:translate(-50%,-50%);animation:coin-float-up 1s ease-out forwards}
+@keyframes coin-float-up{0%{transform:translate(-50%,-50%) scale(0.5);opacity:0}30%{transform:translate(-50%,-120%) scale(1.4);opacity:1}100%{transform:translate(-50%,-250%) scale(1);opacity:0}}
+.card-shake{animation:card-shake .7s ease-in-out !important}
+@keyframes card-shake{0%,100%{transform:translate(0,0) rotate(0deg)}10%{transform:translate(-.8vh,0) rotate(-2deg)}20%{transform:translate(.8vh,0) rotate(2deg)}30%{transform:translate(-.8vh,0) rotate(-2deg)}40%{transform:translate(.8vh,0) rotate(2deg)}50%{transform:translate(-.8vh,0) rotate(-2deg)}60%{transform:translate(.8vh,0) rotate(2deg)}70%{transform:translate(-.8vh,0) rotate(-2deg)}80%{transform:translate(.8vh,0) rotate(2deg)}90%{transform:translate(-.8vh,0) rotate(-2deg)}}
+
+/* ★ iPad / 触屏适配：横屏或触屏设备放大过小的文字与点按区域 */
+@media (hover: none) and (pointer: coarse), (orientation: landscape) and (max-height: 900px) {
+  .tool-btns button .lbl{font-size:max(1vh,11px)}
+  .tool-btns button .ico{font-size:max(1.9vh,20px)}
+  .badge-tag{font-size:max(1.2vh,11px)}
+  .chip .label{font-size:max(1.3vh,11px)}
+  .cv-tobi-badge{font-size:max(1.3vh,11px)}
+  .cv-power{font-size:max(1.2vh,11px)}
+  .s-badge{font-size:max(1.02vh,10px)}
+  .cv-yak-badges{font-size:max(1.1vh,11px)}
+  .cv-stats{font-size:max(1.3vh,11px)}
+  .hp-yak-checkboxes label{font-size:max(1.1vh,11px);min-height:max(2.2vh,28px);padding:.3vh .5vw;gap:.4vw}
+  .hp-yak-checkboxes input[type="checkbox"]{width:max(1.4vh,15px);height:max(1.4vh,15px)}
+  .hp-close{width:max(3.8vh,34px);height:max(3.8vh,34px);font-size:max(2vh,17px)}
+  .rec button{font-size:max(1.2vh,12px);min-height:30px;padding:.4vh .8vw}
+  .note-input{font-size:max(1.4vh,13px);min-height:32px}
+  .ach-tabs button{font-size:max(1.5vh,12px);min-height:36px}
+  .ach-card .ach-desc{font-size:max(1.1vh,10.5px)}
+  .rec .chg{font-size:max(1.2vh,11px)}
+  .rec .tag{font-size:max(1.1vh,10.5px)}
+  .cv-close button{min-height:36px}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <header id="mainHeader">
+    <div class="chip"><div class="label">当前局</div><div class="value" id="roundName">东1局</div></div>
+    <div class="chip riichi-chip"><div class="label">立直棒</div><div class="value" id="onTable">0</div></div>
+    <div class="chip dealer"><div class="label">庄家</div><div class="value" id="dealerName">-</div></div>
+    <div class="chip"><div class="label">连庄</div><div class="value"><span id="renchan">0</span><small id="renchanBonus"></small></div></div>
+    <div class="chip total-chip" id="totalChip"><div class="label">总计</div><div class="value" id="total">400</div></div>
+  </header>
+
+  <div class="main-area">
+    <div id="grid"></div>
+    <div id="matchSummary">
+      <div class="ms-header"><div class="ms-title">🏁 本场结算</div><div class="ms-subtitle" id="msSubtitle"></div></div>
+      <div class="ms-list" id="msList"></div>
+      <button class="ms-new-btn" id="btnNewMatch">开新一场</button>
+    </div>
+    <div id="daySummary">
+      <div class="ds-header"><div class="ds-crown">👑</div><div class="ds-title">今日总冠军</div><div class="ds-subtitle" id="dsDate"></div></div>
+      <div class="champion-area" id="championArea"></div>
+      <div class="runners-area" id="runnersArea"></div>
+      <div class="ds-actions"><button class="ok" id="btnNewDay">开新一天</button></div>
+    </div>
+    <div id="careerView">
+      <div class="cv-header"><div class="cv-title">📊 生涯数据</div><div class="cv-sub">仅统计已完成的场次</div></div>
+      <div class="cv-grid" id="cvGrid"></div>
+      <div class="cv-close"><button id="btnCloseCareerView">关闭</button></div>
+    </div>
+  </div>
+
+  <div id="controlBar">
+    <div class="mode-tabs" id="modeTabs">
+      <button type="button" data-mode="ron">点炮</button>
+      <button type="button" data-mode="tsumo">自摸</button>
+      <button type="button" data-mode="draw">流局</button>
+    </div>
+    <div class="tool-btns">
+      <button type="button" id="btnUndo"><span class="ico">↩</span><span class="lbl">撤销</span></button>
+      <button type="button" id="btnRecords"><span class="ico">📋</span><span class="lbl">记录</span></button>
+      <button type="button" id="btnSettings"><span class="ico">⚙</span><span class="lbl">设置</span></button>
+      <button type="button" id="btnCareer"><span class="ico">📊</span><span class="lbl">生涯</span></button>
+      <button type="button" id="btnAchievements"><span class="ico">🏅</span><span class="lbl">成就</span></button>
+      <button type="button" id="btnHistory"><span class="ico">📜</span><span class="lbl">战绩</span></button>
+      <button type="button" id="btnExport"><span class="ico">💾</span><span class="lbl">导出</span></button>
+      <button type="button" id="btnImport"><span class="ico">📂</span><span class="lbl">导入</span></button>
+      <button type="button" id="btnEndDay" class="end-day"><span class="ico">🏁</span><span class="lbl">完场</span></button>
+    </div>
+    <div class="input-row">
+      <div class="winners-info" id="winnersInfo"><span class="hint-text">请先点击上方模式按钮</span></div>
+      <input class="note-input" id="note" placeholder="备注">
+      <button type="button" class="submit-btn" id="btnSubmit" disabled>记录</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <h2>设置</h2>
+    <div class="field">
+      <label>立直音效</label>
+      <label class="toggle"><input type="checkbox" id="setSoundEnabled"><span>开启立直音效</span></label>
+      <div class="field" style="margin-top:1vh;margin-bottom:0">
+        <label>音效 URL</label><input type="url" id="setSoundUrl" placeholder="https://.../riichi.mp3">
+      </div>
+    </div>
+    <div class="field">
+      <label>座位方向</label>
+      <div class="hint">庄家永远是东，下家南，对家西，上家北。卡片物理位置固定，只有风位徽章会随局数轮转。</div>
+      <div class="wind-preview-box" id="windPreview">—</div>
+      <button type="button" id="btnFlipSeatDir" class="flip-btn">方向不符？点此切换</button>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>起始点数</label><input type="number" id="setStart"></div>
+      <div class="field"><label>头名奖</label><input type="number" id="setHeadPrize"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>西入门槛</label><input type="number" id="setWestGate"></div>
+      <div class="field"><label>1位顺位马</label><input type="number" id="setRank1"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>2位顺位马</label><input type="number" id="setRank2"></div>
+      <div class="field"><label>3位顺位马</label><input type="number" id="setRank3"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>4位顺位马</label><input type="number" id="setRank4"></div>
+    </div>
+    <div class="hint">结算分 = (pts − 起始点数) + 头名奖 + 顺位马。</div>
+    <div class="field" style="margin-top:1.5vh">
+      <label>玩家与座位（起始顺序）</label>
+      <div class="hint" style="margin-bottom:.8vh">1=起家（东1局庄），2=起家下家，3=起家对家，4=起家上家。卡片物理位置由座位决定，风位徽章每局轮转。</div>
+      <div id="playerFields"></div>
+    </div>
+    <div class="actions">
+      <button class="cancel" id="btnCancelSettings">取消</button>
+      <button class="ok" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="recordsModal">
+  <div class="sheet"><h2>对局记录</h2><div class="rec-list" id="recList"></div><div class="actions"><button class="ok" id="btnCloseRecords">关闭</button></div></div>
+</div>
+
+<div class="modal" id="historyModal">
+  <div class="sheet"><h2>历史战绩</h2><div id="historyList"></div><div class="actions"><button class="ok" id="btnCloseHistory">关闭</button></div></div>
+</div>
+
+<div class="modal" id="careerModal">
+  <div class="sheet"><h2>生涯数据</h2><div id="careerList"></div><div class="actions"><button class="cancel" id="btnCloseCareer">关闭</button></div></div>
+</div>
+
+<div class="modal" id="achievementsModal">
+  <div class="sheet">
+    <h2>🏅 成就</h2>
+    <div class="ach-tabs" id="achPlayerTabs"></div>
+    <div class="ach-tabs" id="achCatTabs"></div>
+    <div class="ach-progress" id="achProgress"></div>
+    <div class="ach-grid" id="achGrid"></div>
+    <div class="actions"><button class="ok" id="btnCloseAchievements">关闭</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "mahjong_scoreboard_v32";
+  var RIICHI_VALUE = 4;
+  var RENCHAN_BONUS = 3;
+  var WINDS_CN = ["东","南","西","北"];
+  var WINDS_EN = ["E","S","W","N"];
+  var AVATAR_COLORS = ["#4f46e5","#0891b2","#16a34a","#db2777"];
+  var CONFETTI_EMOJIS = ["🎉","🎊","⭐","✨","🌟","💫","🏆"];
+  var DEFAULT_SOUND_URL = "https://files.riichi.moe/mjg/game%20resources%20and%20tools/Mahjong%20Soul/unity_raw/extracted/MyAssets/audio/sound/bantianyinshi/act_rich.mp3";
+  var RON_NON_DEALER = [4,8,16,32,48,64,96,128];
+  var RON_DEALER     = [6,12,24,48,72,96,144,192];
+  var TSUMO_ND_PAY_ND = [1,2,4,8,12,16,24,32];
+  var TSUMO_ND_PAY_D  = [2,4,8,16,24,32,48,64];
+  var TSUMO_D_PAY     = [2,4,8,16,24,32,48,64];
+  var TIER_NAMES = ["1翻","2翻","3翻","满贯","跳满","倍满","三倍满","役满"];
+  var QUICK_HAN_BUTTONS = [
+    { han: 1, label: "1翻" }, { han: 2, label: "2翻" }, { han: 3, label: "3翻" }, { han: 4, label: "满贯" },
+    { han: 6, label: "跳满" }, { han: 8, label: "倍满" }, { han: 11, label: "三倍满" }, { han: 13, label: "役满" }
+  ];
+  // 天凤规则：所有役满均 1 倍，多倍仅由复合产生
+  var YAKUMAN_DOUBLE_NAMES = [];
+  function getYakumanMultiplier(name){
+    return YAKUMAN_DOUBLE_NAMES.indexOf(name) >= 0 ? 2 : 1;
+  }
+  var YAKUMAN_PRESETS = [
+    { name: "国士无双", icon: "🌟" }, { name: "国士无双十三面", icon: "✨" },
+    { name: "四暗刻", icon: "🀄" }, { name: "四暗刻单骑", icon: "🀅" },
+    { name: "大三元", icon: "🐉" }, { name: "小四喜", icon: "🌪" },
+    { name: "大四喜", icon: "🌊" }, { name: "字一色", icon: "🀄" },
+    { name: "绿一色", icon: "🍃" }, { name: "清老头", icon: "👴" },
+    { name: "四杠子", icon: "🏛" }, { name: "九莲宝灯", icon: "🌸" },
+    { name: "纯正九莲宝灯", icon: "🌺" }, { name: "天和", icon: "☀" },
+    { name: "地和", icon: "🌙" }, { name: "累计役满", icon: "🎯" }
+  ];
+  // ★ 役满复合规则：只有牌型结构上能同时成立的役满才允许同时勾选
+  var YAKUMAN_ALLOWED = (function(){
+    var raw = {
+      "国士无双": ["天和","地和"],
+      "国士无双十三面": ["天和","地和"],
+      "四暗刻": ["大三元","小四喜","大四喜","字一色","绿一色","清老头","四杠子","天和","地和"],
+      "四暗刻单骑": ["大三元","小四喜","大四喜","字一色","绿一色","清老头","四杠子","天和","地和"],
+      "大三元": ["四暗刻","四暗刻单骑","字一色","清老头","四杠子","天和","地和"],
+      "小四喜": ["四暗刻","四暗刻单骑","字一色","清老头","四杠子","天和","地和"],
+      "大四喜": ["四暗刻","四暗刻单骑","字一色","清老头","四杠子","天和","地和"],
+      "字一色": ["四暗刻","四暗刻单骑","大三元","小四喜","大四喜","四杠子","天和","地和"],
+      "绿一色": ["四暗刻","四暗刻单骑","四杠子","天和","地和"],
+      "清老头": ["四暗刻","四暗刻单骑","大三元","小四喜","大四喜","四杠子","天和","地和"],
+      "四杠子": ["四暗刻","四暗刻单骑","大三元","小四喜","大四喜","字一色","绿一色","清老头"],
+      "九莲宝灯": ["天和","地和"],
+      "纯正九莲宝灯": ["天和","地和"],
+      "天和": ["国士无双","国士无双十三面","四暗刻","四暗刻单骑","大三元","小四喜","大四喜","字一色","绿一色","清老头","九莲宝灯","纯正九莲宝灯"],
+      "地和": ["国士无双","国士无双十三面","四暗刻","四暗刻单骑","大三元","小四喜","大四喜","字一色","绿一色","清老头","九莲宝灯","纯正九莲宝灯"],
+      "累计役满": []
+    };
+    var map = {};
+    YAKUMAN_PRESETS.forEach(function(y){ map[y.name] = []; });
+    Object.keys(raw).forEach(function(a){
+      if (!map[a]) return;
+      raw[a].forEach(function(b){
+        if (!map[b]) return;
+        if (map[a].indexOf(b) < 0) map[a].push(b);
+        if (map[b].indexOf(a) < 0) map[b].push(a);
+      });
+    });
+    return map;
+  })();
+  // 返回与已勾选役满冲突的役满名称；无冲突返回 null
+  function yakumanConflictWith(name, list){
+    if (!list || !list.length) return null;
+    var ok = YAKUMAN_ALLOWED[name] || [];
+    for (var i = 0; i < list.length; i++){
+      var other = list[i];
+      if (other !== name && ok.indexOf(other) < 0) return other;
+    }
+    return null;
+  }
+  function yakCheckboxesHtml(widx, yList){
+    yList = yList || [];
+    return YAKUMAN_PRESETS.map(function(y){
+      var isChk = yList.indexOf(y.name) >= 0;
+      var conflict = isChk ? null : yakumanConflictWith(y.name, yList);
+      var cls = isChk ? "checked" : (conflict ? "disabled" : "");
+      var attrs = isChk ? " checked" : "";
+      if (conflict) attrs += " disabled";
+      var title = conflict ? ' title="与「' + escapeHtml(conflict) + '」无法复合"' : "";
+      return '<label class="' + cls + '"' + title + '><input type="checkbox" data-widx="' + widx + '" data-yak-cb="' + y.name + '"' + attrs + '>' + y.name + '</label>';
+    }).join('');
+  }
+  function syncYakCheckboxes(widx, yList){
+    yList = yList || [];
+    document.querySelectorAll('.hp-yak-checkboxes input[data-widx="' + widx + '"]').forEach(function(cb){
+      var nm = cb.getAttribute("data-yak-cb");
+      var isChk = yList.indexOf(nm) >= 0;
+      var conflict = isChk ? null : yakumanConflictWith(nm, yList);
+      cb.checked = isChk;
+      cb.disabled = !!conflict;
+      var lb = cb.closest("label");
+      if (lb){
+        lb.classList.toggle("checked", isChk);
+        lb.classList.toggle("disabled", !!conflict);
+        if (conflict) lb.title = "与「" + conflict + "」无法复合";
+        else lb.removeAttribute("title");
+      }
+    });
+  }
+
+  function roundName(n){
+    if (n <= 0) return "东1局";
+    if (n <= 16){ var w = ["东","南","西","北"]; return w[Math.floor((n-1)/4)] + (((n-1)%4)+1) + "局"; }
+    return "延长" + (n - 16) + "局";
+  }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c];
+    });
+  }
+  function avatarInner(p){
+    var a = (p.avatar || "").trim(), ch = (p.name || "?").trim().charAt(0) || "?";
+    if (/^https?:\/\//i.test(a)) return '<img src="'+escapeHtml(a)+'" alt="'+escapeHtml(ch)+'" data-fallback="'+escapeHtml(ch)+'" onerror="this.outerHTML=this.getAttribute(\'data-fallback\')||\'?\'">';
+    if (a) return escapeHtml(a);
+    return escapeHtml(ch);
+  }
+  function avatarBg(idx){ return AVATAR_COLORS[idx % AVATAR_COLORS.length]; }
+  function formatDate(iso){ try { var d = new Date(iso); if (isNaN(d.getTime())) return ""; return (d.getMonth()+1)+"月"+d.getDate()+"日 "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); } catch(e){ return ""; } }
+  function formatMatchTime(iso){ try { var d = new Date(iso); if (isNaN(d.getTime())) return iso; return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); } catch(e){ return iso; } }
+
+  var DEFAULT = {
+    settings: {
+      startPoints: 100, headPrize: 10,
+      rankPrize: [15,5,-5,-15], westGate: 110, seatDirection: "down",
+      players: [
+        { name: "荣", priority: 1, avatar: "https://cdn.jsdelivr.net/gh/sophieaxt/mahjong-scoreboard@main/rong.jpg" },
+        { name: "颖", priority: 2, avatar: "https://cdn.jsdelivr.net/gh/sophieaxt/mahjong-scoreboard@main/ying.jpg" },
+        { name: "雯", priority: 3, avatar: "https://cdn.jsdelivr.net/gh/sophieaxt/mahjong-scoreboard@main/wen.jpg" },
+        { name: "马", priority: 4, avatar: "https://cdn.jsdelivr.net/gh/sophieaxt/mahjong-scoreboard@main/ma.jpg" }
+      ]
+    },
+    records: [], carryover: 0,
+    current: { riichi: [false,false,false,false] },
+    gameEnded: false, endReason: "", finalRound: 0,
+    history: [], matchSaved: false, careerHistory: [],
+    dayEnded: false, daySummary: [], dayEndedAt: "",
+    soundEnabled: true, soundUrl: DEFAULT_SOUND_URL,
+    lastWinAnim: null, lastTsumoAnim: null, showStats: false
+  };
+
+  var Sound = (function(){
+    var enabled = true, audioUrl = "", audioEl = null, unlocked = false;
+    function initAudio(){ if (!audioUrl) return null; if (!audioEl){ try { audioEl = new Audio(); audioEl.preload = "auto"; audioEl.src = audioUrl; } catch(e){ audioEl = null; } } return audioEl; }
+    return {
+      setEnabled: function(v){ enabled = !!v; },
+      setUrl: function(url){ audioUrl = (url || "").trim(); audioEl = null; },
+      play: function(){ if (!enabled || !audioUrl) return; var el = initAudio(); if (!el) return; try { el.currentTime = 0; var p = el.play(); if (p && p.catch) p.catch(function(){}); } catch(e){} },
+      unlock: function(){ if (!unlocked){ unlocked = true; var el = initAudio(); if (el){ try { var oldVol = el.volume; el.volume = 0; var p = el.play(); if (p && p.then){ p.then(function(){ el.pause(); el.currentTime = 0; el.volume = oldVol; }).catch(function(){ el.volume = oldVol; }); } else { el.pause(); el.currentTime = 0; el.volume = oldVol; } } catch(e){} } } }
+    };
+  })();
+
+  function applyDefaultPlayerProfile(data){
+    if (!data || !data.settings || !Array.isArray(data.settings.players)) return data;
+    var def = DEFAULT.settings.players;
+    for (var i = 0; i < 4; i++){ if (data.settings.players[i] && def[i]){ data.settings.players[i].name = def[i].name; data.settings.players[i].avatar = def[i].avatar; } }
+    return data;
+  }
+  function normalizeSettings(s){
+    if (!s) return;
+    if (typeof s.startPoints !== "number") s.startPoints = 100;
+    if (typeof s.headPrize !== "number") s.headPrize = 10;
+    if (!Array.isArray(s.rankPrize)) s.rankPrize = [15,5,-5,-15];
+    if (typeof s.westGate !== "number") s.westGate = 110;
+    if (s.seatDirection !== "up") s.seatDirection = "down";
+    delete s.ratio;
+    if (!Array.isArray(s.players)) return;
+    s.players.forEach(function(p){ if (typeof p.avatar !== "string") p.avatar = ""; });
+  }
+  function normalizePriorities(players){
+    if (!Array.isArray(players) || players.length === 0) return;
+    var sorted = players.map(function(p, i){ return { p: p, i: i, prio: (typeof p.priority === "number" && p.priority >= 1 && p.priority <= 4) ? p.priority : (i + 1) }; })
+      .sort(function(a, b){ if (a.prio !== b.prio) return a.prio - b.prio; return a.i - b.i; });
+    sorted.forEach(function(o, idx){ o.p.priority = idx + 1; });
+  }
+  function isValidPriorities(players){
+    if (!Array.isArray(players) || players.length !== 4) return false;
+    var seen = {};
+    for (var i = 0; i < players.length; i++){ var p = players[i].priority; if (p !== 1 && p !== 2 && p !== 3 && p !== 4) return false; if (seen[p]) return false; seen[p] = true; }
+    return true;
+  }
+  function computeLastRoundFromRecords(records){
+    if (!Array.isArray(records) || records.length === 0) return 0;
+    var round = 1;
+    for (var i = 0; i < records.length; i++){ if (records[i].renchan !== true) round++; }
+    if (records[records.length - 1].renchan === true) return round;
+    return round - 1;
+  }
+  function normalizeRecord(r){
+    r.renchan = (r.renchan === true);
+    r.willEnd = (r.willEnd === true);
+  }
+  function load(){
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw){
+        var oldKeys = ["mahjong_scoreboard_v31","mahjong_scoreboard_v30","mahjong_scoreboard_v29","mahjong_scoreboard_v28","mahjong_scoreboard_v27","mahjong_scoreboard_v26","mahjong_scoreboard_v25","mahjong_scoreboard_v24"];
+        for (var k = 0; k < oldKeys.length; k++){
+          var oldRaw = localStorage.getItem(oldKeys[k]);
+          if (oldRaw){
+            try {
+              var old = JSON.parse(oldRaw);
+              if (old.settings && old.records){ localStorage.setItem(STORAGE_KEY, oldRaw); raw = oldRaw; break; }
+            } catch(e){}
+          }
+        }
+      }
+      if (!raw){ Sound.setEnabled(true); Sound.setUrl(DEFAULT_SOUND_URL); return applyDefaultPlayerProfile(JSON.parse(JSON.stringify(DEFAULT))); }
+      var data = JSON.parse(raw);
+      if (!data.settings || !data.records) return applyDefaultPlayerProfile(JSON.parse(JSON.stringify(DEFAULT)));
+      normalizeSettings(data.settings);
+      if (!isValidPriorities(data.settings.players)) normalizePriorities(data.settings.players);
+      if (typeof data.carryover !== "number") data.carryover = 0;
+      if (!data.current || !Array.isArray(data.current.riichi)) data.current = { riichi: [false,false,false,false] };
+      if (typeof data.gameEnded !== "boolean") data.gameEnded = false;
+      if (typeof data.endReason !== "string") data.endReason = "";
+      if (typeof data.finalRound !== "number") data.finalRound = 0;
+      if (!Array.isArray(data.history)) data.history = [];
+      if (!Array.isArray(data.careerHistory)) data.careerHistory = JSON.parse(JSON.stringify(data.history));
+      if (typeof data.matchSaved !== "boolean") data.matchSaved = false;
+      if (typeof data.dayEnded !== "boolean") data.dayEnded = false;
+      if (!Array.isArray(data.daySummary)) data.daySummary = [];
+      if (typeof data.dayEndedAt !== "string") data.dayEndedAt = "";
+      if (typeof data.soundEnabled !== "boolean") data.soundEnabled = true;
+      if (!data.soundUrl || typeof data.soundUrl !== "string") data.soundUrl = DEFAULT_SOUND_URL;
+      if (Array.isArray(data.records)) data.records.forEach(normalizeRecord);
+      if (Array.isArray(data.history)) data.history.forEach(function(m){ if (Array.isArray(m.records)) m.records.forEach(normalizeRecord); });
+      if (!data.lastWinAnim) data.lastWinAnim = null;
+      if (!data.lastTsumoAnim) data.lastTsumoAnim = null;
+      data.showStats = false;
+      Sound.setEnabled(data.soundEnabled); Sound.setUrl(data.soundUrl);
+      return applyDefaultPlayerProfile(data);
+    } catch(e){ Sound.setEnabled(true); Sound.setUrl(DEFAULT_SOUND_URL); return applyDefaultPlayerProfile(JSON.parse(JSON.stringify(DEFAULT))); }
+  }
+
+  var state = load();
+
+  var currentMode = null;
+  var selectedWinners = [];
+  var selectedLoser = -1;
+  var tenpai = [false, false, false, false];
+  var lastPlayedAnimId = null, lastPlayedTsumoAnimId = null;
+
+  function save(){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){} }
+
+  function computeWinds(currentRound){
+    var s = state.settings, players = s.players;
+    if (!Array.isArray(players) || players.length !== 4) return [0,0,0,0];
+    var seatOrder = [];
+    for (var k = 1; k <= 4; k++){ var found = -1; for (var i = 0; i < 4; i++){ if (players[i].priority === k){ found = i; break; } } if (found < 0) return [0,0,0,0]; seatOrder.push(found); }
+    var dealerSeatPos = (currentRound - 1) % 4, dirDown = (s.seatDirection !== "up"), winds = [0,0,0,0];
+    for (var k2 = 0; k2 < 4; k2++){ var playerIdx = seatOrder[k2]; winds[playerIdx] = dirDown ? ((k2 - dealerSeatPos + 4) % 4) : ((dealerSeatPos - k2 + 4) % 4); }
+    return winds;
+  }
+  function getRenchanCount(){ var n = 0; for (var i = state.records.length - 1; i >= 0; i--){ if (state.records[i].renchan === true) n++; else break; } return n; }
+  function hanToTier(han){ if (han <= 0) return 0; if (han === 1) return 1; if (han === 2) return 2; if (han === 3) return 3; if (han <= 5) return 4; if (han <= 7) return 5; if (han <= 10) return 6; if (han <= 12) return 7; return 8; }
+  // ★ tier 显示：13翻=役满，26=役满×2，39=役满×3
+  function tierDisplay(han){
+    if (han <= 0) return "—";
+    if (han >= 13){
+      var mult = Math.floor(han / 13);
+      return mult > 1 ? "役满×" + mult : "役满";
+    }
+    return TIER_NAMES[hanToTier(han) - 1];
+  }
+  // ★ computePoints 加 yakMult
+  function computePoints(han, isDealerWin, isTsumo){
+    var tier = hanToTier(han); if (tier === 0) return null; var idx = tier - 1;
+    var yakMult = han >= 13 ? Math.floor(han / 13) : 1;
+    if (!isTsumo) return { total: (isDealerWin ? RON_DEALER[idx] : RON_NON_DEALER[idx]) * yakMult, mode: "ron" };
+    if (isDealerWin){ var p = TSUMO_D_PAY[idx] * yakMult; return { total: p * 3, each: p, mode: "tsumo-dealer" }; }
+    return {
+      total: (TSUMO_ND_PAY_ND[idx] * 2 + TSUMO_ND_PAY_D[idx]) * yakMult,
+      payNonDealer: TSUMO_ND_PAY_ND[idx] * yakMult,
+      payDealer: TSUMO_ND_PAY_D[idx] * yakMult,
+      mode: "tsumo-nonDealer"
+    };
+  }
+  function compute(){
+    var s = state.settings;
+    var pts = s.players.map(function(){ return s.startPoints; });
+    state.records.forEach(function(r){ for (var i = 0; i < 4; i++) pts[i] += (Number(r.changes[i]) || 0); });
+    for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) pts[i] -= RIICHI_VALUE; }
+    var nonRenchan = 0; state.records.forEach(function(r){ if (r.renchan !== true) nonRenchan++; });
+    var currentRound = nonRenchan + 1, renchan = getRenchanCount();
+    var displayRound = currentRound;
+    if (state.gameEnded){ if (typeof state.finalRound === "number" && state.finalRound > 0) displayRound = state.finalRound; else { var lastR = computeLastRoundFromRecords(state.records); displayRound = lastR > 0 ? lastR : currentRound; } }
+    var dealerPriority = ((displayRound - 1) % 4) + 1, dealerIdx = -1;
+    s.players.forEach(function(p, i){ if (p.priority === dealerPriority) dealerIdx = i; });
+    var order = s.players.map(function(p, i){ return { i: i, pts: pts[i], prio: p.priority }; });
+    order.sort(function(a, b){ if (b.pts !== a.pts) return b.pts - a.pts; return a.prio - b.prio; });
+    var ranks = [0,0,0,0]; order.forEach(function(o, idx){ ranks[o.i] = idx + 1; });
+    var settle = pts.map(function(p, i){ var rank = ranks[i]; var head = rank === 1 ? s.headPrize * 3 : -s.headPrize; return Math.round((p - s.startPoints) + head + s.rankPrize[rank - 1]); });
+    var riichiCount = state.current.riichi.filter(Boolean).length;
+    var onTable = state.carryover + riichiCount;
+    var winds = computeWinds(displayRound);
+    var startIdx = -1; s.players.forEach(function(p, i){ if (p.priority === 1) startIdx = i; });
+    return { pts: pts, currentRound: currentRound, displayRound: displayRound, renchan: renchan, dealerPriority: dealerPriority, dealerIdx: dealerIdx, ranks: ranks, settle: settle, onTable: onTable, riichiCount: riichiCount, winds: winds, startIdx: startIdx };
+  }
+  function simulateAfter(changes){
+    var s = state.settings; var pts = s.players.map(function(){ return s.startPoints; });
+    state.records.forEach(function(r){ for (var i = 0; i < 4; i++) pts[i] += (Number(r.changes[i]) || 0); });
+    for (var i = 0; i < 4; i++) pts[i] += (Number(changes[i]) || 0);
+    var order = s.players.map(function(p, i){ return { i: i, pts: pts[i], prio: p.priority }; });
+    order.sort(function(a, b){ if (b.pts !== a.pts) return b.pts - a.pts; return a.prio - b.prio; });
+    var ranks = [0,0,0,0]; order.forEach(function(o, idx){ ranks[o.i] = idx + 1; });
+    return { pts: pts, ranks: ranks };
+  }
+  function getOrderedWinners(winnerIdxs, loserIdx, players){
+    if (!winnerIdxs || winnerIdxs.length === 0) return [];
+    if (loserIdx < 0) return winnerIdxs.slice();
+    var order = players.map(function(p, i){ return { i: i, prio: p.priority }; })
+      .sort(function(a, b){ return a.prio - b.prio; })
+      .map(function(o){ return o.i; });
+    var loserPos = order.indexOf(loserIdx);
+    if (loserPos < 0) return winnerIdxs.slice();
+    var result = [];
+    for (var k = 1; k <= 4; k++){
+      var idx = order[(loserPos + k) % 4];
+      if (winnerIdxs.indexOf(idx) >= 0) result.push(idx);
+    }
+    return result;
+  }
+  function getHeadWinner(winnerIdxs, loserIdx, players){
+    var ordered = getOrderedWinners(winnerIdxs, loserIdx, players);
+    return ordered.length > 0 ? ordered[0] : -1;
+  }
+
+  function computePreview(){
+    var changes = [0,0,0,0], notes = [], c = compute(), n = getRenchanCount(), s = state.settings;
+
+    if (currentMode === "draw"){
+      var tpCount = tenpai.filter(Boolean).length;
+      if (tpCount === 0 || tpCount === 4){ notes.push("全听或全不听，无罚符"); }
+      else if (tpCount === 1){ for (var i = 0; i < 4; i++) changes[i] = tenpai[i] ? 12 : -4; notes.push("1听3不听：听+12，未听各-4"); }
+      else if (tpCount === 2){ for (var i = 0; i < 4; i++) changes[i] = tenpai[i] ? 6 : -6; notes.push("2听2不听：听各+6，未听各-6"); }
+      else { for (var i = 0; i < 4; i++) changes[i] = tenpai[i] ? 4 : -12; notes.push("3听1不听：听各+4，未听-12"); }
+      for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; }
+      var willEnd = false;
+      var riichiCountD = state.current.riichi.filter(Boolean).length;
+      var onTableD = state.carryover + riichiCountD;
+      if (c.currentRound === 8 && c.dealerIdx >= 0){
+        if (tenpai[c.dealerIdx]){ notes.push("⚠ 南4局庄家听牌流局 → 继续连庄"); }
+        else {
+          var simD = simulateAfter(changes);
+          var allBelow = true;
+          for (var i = 0; i < 4; i++) if (simD.pts[i] >= s.westGate) allBelow = false;
+          if (!allBelow){ willEnd = true; notes.push("🏁 南4局流局结束（有人达到 " + s.westGate + "）"); }
+          else { notes.push("⚠ 南4局庄家未听牌流局 → 下庄，进入西入"); }
+        }
+      } else if (c.currentRound > 8 && c.dealerIdx >= 0){
+        var simD2 = simulateAfter(changes);
+        var someoneOver = false;
+        for (var i = 0; i < 4; i++) if (simD2.pts[i] >= s.westGate) someoneOver = true;
+        if (someoneOver){ willEnd = true; notes.push("🏁 " + roundName(c.currentRound) + " 流局结束（有人达到 " + s.westGate + "）"); }
+      }
+      if (willEnd && onTableD > 0){
+        var tpList = [];
+        for (var i = 0; i < 4; i++) if (tenpai[i]) tpList.push(i);
+        if (tpList.length > 0){
+          var totalToShare = onTableD * RIICHI_VALUE;
+          var eachShare = Math.floor(totalToShare / tpList.length);
+          var remainder = totalToShare - eachShare * tpList.length;
+          for (var k = 0; k < tpList.length; k++){ changes[tpList[k]] += eachShare; if (k < remainder) changes[tpList[k]] += 1; }
+          notes.push("场上立直棒（" + totalToShare + "点）由 " + tpList.length + " 位听牌者平分" + (remainder > 0 ? "（余数优先）" : ""));
+        } else {
+          var totalToShare2 = onTableD * RIICHI_VALUE;
+          var each = Math.floor(totalToShare2 / 4);
+          var rem = totalToShare2 - each * 4;
+          for (var k = 0; k < 4; k++){ changes[k] += each; if (k < rem) changes[k] += 1; }
+          notes.push("全不听流局，立直棒（" + totalToShare2 + "点）平分给 4 人");
+        }
+      }
+      return { changes: changes, notes: notes, willEnd: willEnd };
+    }
+
+    var validWinners = selectedWinners.filter(function(w){ return w.han > 0; });
+    if (validWinners.length === 0){
+      for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; }
+      return { changes: changes, notes: [] };
+    }
+
+    var isTsumo = currentMode === "tsumo";
+    var orderedWinners = [];
+
+    if (!isTsumo){
+      if (selectedLoser < 0 || selectedWinners.some(function(w){ return w.idx === selectedLoser; })){
+        for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; }
+        return { changes: changes, notes: ["请选择放铳者"] };
+      }
+      orderedWinners = getOrderedWinners(validWinners.map(function(w){ return w.idx; }), selectedLoser, s.players);
+      orderedWinners.forEach(function(widx){
+        var w = validWinners.find(function(x){ return x.idx === widx; });
+        if (!w) return;
+        var isDealer = widx === c.dealerIdx, p = computePoints(w.han, isDealer, false);
+        if (!p) return;
+        changes[widx] += p.total;
+        changes[selectedLoser] -= p.total;
+        notes.push(s.players[widx].name + " " + tierDisplay(w.han) + "（" + p.total + "）");
+      });
+      if (orderedWinners.length > 1){
+        var totalPay = orderedWinners.reduce(function(acc, widx){
+          var w = validWinners.find(function(x){ return x.idx === widx; });
+          if (!w) return acc;
+          var p = computePoints(w.han, widx === c.dealerIdx, false);
+          return acc + (p ? p.total : 0);
+        }, 0);
+        notes.push("多家和（" + orderedWinners.length + "响）：放铳者共付 " + totalPay);
+      }
+    } else {
+      if (validWinners.length > 1) validWinners = [validWinners[0]];
+      var w = validWinners[0], isDealerWin = w.idx === c.dealerIdx, p = computePoints(w.han, isDealerWin, true);
+      if (!p){ for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; } return { changes: changes, notes: [] }; }
+      if (p.mode === "tsumo-dealer"){
+        for (var i = 0; i < 4; i++){ if (i === w.idx) changes[i] += p.total; else changes[i] -= p.each; }
+        notes.push(tierDisplay(w.han) + "庄家自摸：每家-" + p.each + "，赢家+" + p.total);
+      } else {
+        for (var i = 0; i < 4; i++){ if (i === w.idx) changes[i] += p.total; else if (i === c.dealerIdx) changes[i] -= p.payDealer; else changes[i] -= p.payNonDealer; }
+        notes.push(tierDisplay(w.han) + "闲家自摸：庄-" + p.payDealer + "，闲各-" + p.payNonDealer + "，赢家+" + p.total);
+      }
+      orderedWinners = [w.idx];
+    }
+
+    if (orderedWinners.length === 0){
+      for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; }
+      return { changes: changes, notes: notes };
+    }
+
+    if (n > 0){
+      var bonus = n * RENCHAN_BONUS;
+      if (!isTsumo){
+        for (var k = 0; k < n; k++){ changes[orderedWinners[k % orderedWinners.length]] += RENCHAN_BONUS; }
+        changes[selectedLoser] -= bonus;
+        if (orderedWinners.length === 1) notes.push("连庄" + n + "：头家+" + bonus);
+        else notes.push("连庄" + n + "：+" + bonus + " 分给 " + orderedWinners.length + " 家（按头跳循环）");
+      } else {
+        var widx = orderedWinners[0];
+        changes[widx] += bonus;
+        var each = Math.round(bonus / 3);
+        for (var i = 0; i < 4; i++){ if (i !== widx) changes[i] -= each; }
+        notes.push("连庄" + n + "：头家+" + bonus);
+      }
+    }
+
+    var riichiCount = state.current.riichi.filter(Boolean).length;
+    var onTable = state.carryover + riichiCount;
+    if (onTable > 0){
+      var totalR = onTable * RIICHI_VALUE;
+      if (!isTsumo && orderedWinners.length > 1){
+        for (var k = 0; k < onTable; k++){ changes[orderedWinners[k % orderedWinners.length]] += RIICHI_VALUE; }
+        notes.push("立直棒+" + totalR + "（" + Math.min(onTable, orderedWinners.length) + " 家分，按头跳循环）");
+      } else {
+        changes[orderedWinners[0]] += totalR;
+        notes.push("立直棒+" + totalR + "（" + s.players[orderedWinners[0]].name + "）");
+      }
+    }
+
+    for (var i = 0; i < 4; i++){ if (state.current.riichi[i]) changes[i] -= RIICHI_VALUE; }
+
+    if (c.currentRound === 8 && selectedWinners.some(function(w){ return w.idx === c.dealerIdx; })){
+      var sim = simulateAfter(changes);
+      if (sim.ranks[c.dealerIdx] === 1 && sim.pts[c.dealerIdx] >= s.westGate) notes.push("⚠ 南4局庄家第一且 ≥" + s.westGate + "，比赛结束");
+      else if (sim.ranks[c.dealerIdx] === 1) notes.push("⚠ 南4局庄家第一但未达 " + s.westGate + "，强制连庄");
+      else notes.push("⚠ 南4局庄家不是第一，强制连庄");
+    }
+
+    return { changes: changes, notes: notes };
+  }
+
+  // ★ 成就补录表（不修改对战记录源文件）
+  // 历史备份 JSON 的对局记录只保存了番数 han，没有保存役满名称；
+  // 这里按人工核对的结果，把对应记录的役满计入玩家成就。
+  // 匹配条件：场次 id + 对局序号（从 0 起）+ 和牌方式 + 番数 + 和牌者 + 放铳者 全部一致才生效。
+  var ACHIEVEMENT_CREDIT_RECORDS = [
+    {
+      // 2026-10-25 13:34 场次（careerHistory 第16场），第7局：庄家 马 荣和 13 番，雯点炮（+192）
+      matchId: 1792935240320, recordIndex: 6, mode: "ron", han: 13,
+      winner: "马", loser: "雯",
+      yakuman: ["大三元"],
+      note: "马：大三元 ×1，荣和、雯点炮"
+    },
+    {
+      // 2026-12-19 11:34 场次（careerHistory 第3场），第9局：荣 荣和 13 番，颖点炮（+128）
+      matchId: 1797680079084, recordIndex: 8, mode: "ron", han: 13,
+      winner: "荣", loser: "颖",
+      yakuman: ["国士无双"],
+      note: "荣：国士无双 ×1，荣和、颖点炮"
+    }
+  ];
+  // ★ 初始数据时期的成就补录
+  // 初始 4 场（manualBase）只保存了汇总结算与名次、没有单局明细，无法挂到具体记录，这里直接计入玩家成就。
+  var ACHIEVEMENT_CREDIT_INITIAL = [
+    { player: "马", yakuman: ["累计役满"], note: "马：累计役满 ×1（初始数据时期）" }
+  ];
+  function findAchievementCredit(matchId, recIndex, rec, w, players){
+    for (var i = 0; i < ACHIEVEMENT_CREDIT_RECORDS.length; i++){
+      var c = ACHIEVEMENT_CREDIT_RECORDS[i];
+      if (c.matchId !== matchId || c.recordIndex !== recIndex) continue;
+      if (c.mode && rec.mode !== c.mode) continue;
+      if (c.han && Number(w.han) !== c.han) continue;
+      var winnerName = players[w.idx] ? players[w.idx].name : "";
+      if (c.winner && winnerName !== c.winner) continue;
+      var loserNames = (rec.losers || []).map(function(li){ return players[li] ? players[li].name : ""; });
+      if (c.loser && loserNames.indexOf(c.loser) < 0) continue;
+      return c;
+    }
+    return null;
+  }
+
+  function computeCareerStats(){
+    var s = state.settings;
+    var stats = s.players.map(function(p){ return {
+      name: p.name, avatar: p.avatar || "", matches: 0, totalSettle: 0, totalPts: 0,
+      rankCount: [0,0,0,0], rounds: 0, winCount: 0, tsumoCount: 0, ronCount: 0,
+      dealInCount: 0, riichiCount: 0, hanSum: 0, winPtsSum: 0, tobiCount: 0,
+      yakumanCount: 0, yakumanDetails: {},
+      hasDoubleRon: false, hasTripleRon: false,
+      maxRonWinPts: 0, maxDealInLoss: 0, maxRenchanStreak: 0,
+      maxMatchDealIn: 0, maxMatchRiichiDealIn: 0, maxMatchRounds: 0, minMatchSettle: 0,
+      hasZeroDealInMatch: false, hasComeback: false,
+      maxStuckStreak: 0, hasStuckStreak: false
+    }; });
+    var manualBase = [
+      { totalSettle: 385, rankCount: [3,1,0,0] }, { totalSettle: -292, rankCount: [0,1,1,2] },
+      { totalSettle: -208, rankCount: [0,2,1,1] }, { totalSettle: 115, rankCount: [1,0,2,1] }
+    ];
+    for (var i = 0; i < 4; i++){ if (!stats[i]) continue; stats[i].matches += 4; stats[i].totalSettle += manualBase[i].totalSettle; stats[i].totalPts += (100 * 4 + manualBase[i].totalSettle); for (var k = 0; k < 4; k++) stats[i].rankCount[k] += manualBase[i].rankCount[k]; }
+    var sourceHistory = state.careerHistory || [];
+    sourceHistory.forEach(function(match){
+      var records = match.records || [];
+      var startPts = (match.settings && typeof match.settings.startPoints === "number") ? match.settings.startPoints : s.startPoints;
+      var roundNo = 1;
+      var ptsRun = [startPts, startPts, startPts, startPts];
+      var lowDeficit = [0, 0, 0, 0];
+      var matchDealIn = [0, 0, 0, 0];
+      var matchRiichi = [0, 0, 0, 0];
+      var matchWins = [0, 0, 0, 0];
+      var matchRiichiDealIn = [0, 0, 0, 0];
+      var renchanStreak = 0;
+      (match.players || []).forEach(function(mp, mi){
+        if (mi >= 4 || !stats[mi]) return;
+        stats[mi].matches += 1;
+        stats[mi].totalSettle += (Number(mp.settle) || 0);
+        stats[mi].totalPts += (Number(mp.pts) || 0);
+        if (mp.rank >= 1 && mp.rank <= 4) stats[mi].rankCount[mp.rank - 1] += 1;
+        if ((Number(mp.pts) || 0) <= 0) stats[mi].tobiCount += 1;
+        var settle = Number(mp.settle) || 0;
+        if (settle < stats[mi].minMatchSettle) stats[mi].minMatchSettle = settle;
+      });
+      records.forEach(function(r, recIndex){
+        for (var i = 0; i < 4; i++) if (stats[i]) stats[i].rounds += 1;
+        // 本局庄家：与 compute() 的 dealerPriority 规则一致
+        var dealerPriority = ((roundNo - 1) % 4) + 1;
+        var dealerIdx = -1;
+        s.players.forEach(function(p, pi){ if (p.priority === dealerPriority) dealerIdx = pi; });
+        var winners = (Array.isArray(r.winners) && r.winners.length) ? r.winners : (typeof r.winner === "number" && r.winner >= 0 ? [{ idx: r.winner, han: r.han || 0 }] : []);
+        var losers = (Array.isArray(r.losers) && r.losers.length) ? r.losers : (typeof r.loser === "number" && r.loser >= 0 ? [r.loser] : []);
+        var riichis = r.riichis;
+        if (Array.isArray(riichis)){ for (var i = 0; i < 4; i++){ if (riichis[i] && stats[i]){ stats[i].riichiCount += 1; matchRiichi[i] += 1; } } }
+        // 多家和牌：一炮双响 / 三响
+        if (winners.length === 2){
+          winners.forEach(function(w){ if (stats[w.idx]) stats[w.idx].hasDoubleRon = true; });
+        } else if (winners.length >= 3){
+          winners.forEach(function(w){ if (stats[w.idx]) stats[w.idx].hasTripleRon = true; });
+        }
+        // 连庄次数（记在当前连庄的庄家名下）
+        if (r.renchan === true){
+          renchanStreak += 1;
+          if (dealerIdx >= 0 && stats[dealerIdx] && renchanStreak > stats[dealerIdx].maxRenchanStreak) stats[dealerIdx].maxRenchanStreak = renchanStreak;
+        } else {
+          renchanStreak = 0;
+          roundNo += 1;
+        }
+        winners.forEach(function(w){
+          if (typeof w.idx !== "number" || w.idx < 0 || w.idx >= 4 || !stats[w.idx]) return;
+          var st = stats[w.idx];
+          var han = Number(w.han) || 0;
+          st.winCount += 1;
+          matchWins[w.idx] += 1;
+          st.hanSum += han;
+          var gain = Math.max(0, Number((r.changes || [])[w.idx]) || 0);
+          st.winPtsSum += gain;
+          if (r.mode === "ron" && gain > st.maxRonWinPts) st.maxRonWinPts = gain;
+          if (r.mode === "tsumo") st.tsumoCount += 1;
+          else if (r.mode === "ron") st.ronCount += 1;
+          if (han >= 13){
+            var names = (w.yakuman || "").split(',').map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+            if (names.length === 0){
+              // 记录中未写役满名称时，先查成就补录表
+              var credit = findAchievementCredit(match.id, recIndex, r, w, s.players);
+              if (credit) names = credit.yakuman.slice();
+            }
+            if (names.length === 0){
+              var defaultCount = Math.max(1, Math.floor(han / 13));
+              for (var k = 0; k < defaultCount; k++) names.push("役满");
+            }
+            var totalMult = 0;
+            names.forEach(function(name){
+              st.yakumanDetails[name] = (st.yakumanDetails[name] || 0) + 1;
+              totalMult += getYakumanMultiplier(name);
+            });
+            st.yakumanCount += totalMult;
+          }
+        });
+        losers.forEach(function(li){
+          if (typeof li !== "number" || li < 0 || li >= 4 || !stats[li]) return;
+          stats[li].dealInCount += 1;
+          matchDealIn[li] += 1;
+          if (Array.isArray(r.riichis) && r.riichis[li]) matchRiichiDealIn[li] += 1;
+          var loss = Math.max(0, -(Number((r.changes || [])[li]) || 0));
+          if (loss > stats[li].maxDealInLoss) stats[li].maxDealInLoss = loss;
+        });
+        // 逐局推演点数，记录「曾落后当前第一」的最大差值
+        for (var i = 0; i < 4; i++) ptsRun[i] += (Number((r.changes || [])[i]) || 0);
+        var topPts = Math.max(ptsRun[0], ptsRun[1], ptsRun[2], ptsRun[3]);
+        for (var i = 0; i < 4; i++){ var deficit = topPts - ptsRun[i]; if (deficit > lowDeficit[i]) lowDeficit[i] = deficit; }
+      });
+      for (var mi = 0; mi < 4; mi++){
+        if (!stats[mi]) continue;
+        if (records.length > stats[mi].maxMatchRounds) stats[mi].maxMatchRounds = records.length;
+        if (matchDealIn[mi] > stats[mi].maxMatchDealIn) stats[mi].maxMatchDealIn = matchDealIn[mi];
+        if (matchRiichiDealIn[mi] > stats[mi].maxMatchRiichiDealIn) stats[mi].maxMatchRiichiDealIn = matchRiichiDealIn[mi];
+        if (records.length >= 8 && matchDealIn[mi] === 0) stats[mi].hasZeroDealInMatch = true;
+        var mp = (match.players || [])[mi];
+        if (mp && mp.rank === 1 && lowDeficit[mi] >= 80) stats[mi].hasComeback = true;
+      }
+    });
+    // 连续 3 场三位或四位
+    sourceHistory.forEach(function(match){
+      var ps = match.players || [];
+      for (var mi = 0; mi < 4; mi++){
+        if (!stats[mi] || !ps[mi]) continue;
+        if (ps[mi].rank >= 3){ stats[mi].maxStuckStreak += 1; if (stats[mi].maxStuckStreak >= 3) stats[mi].hasStuckStreak = true; }
+        else stats[mi].maxStuckStreak = 0;
+      }
+    });
+    // 初始数据时期的役满补录（不挂具体记录，直接计入对应玩家）
+    stats.forEach(function(st){
+      ACHIEVEMENT_CREDIT_INITIAL.forEach(function(ic){
+        if (ic.player !== st.name) return;
+        (ic.yakuman || []).forEach(function(name){
+          st.yakumanDetails[name] = (st.yakumanDetails[name] || 0) + 1;
+          st.yakumanCount += getYakumanMultiplier(name);
+        });
+      });
+    });
+    return stats.map(function(st){
+      var m = st.matches, r = st.rounds, w = st.winCount;
+      return {
+        name: st.name, avatar: st.avatar, matches: m, totalSettle: st.totalSettle,
+        avgPts: m > 0 ? Math.round(st.totalPts / m) : 0,
+        avgRank: m > 0 ? (st.rankCount[0]*1 + st.rankCount[1]*2 + st.rankCount[2]*3 + st.rankCount[3]*4) / m : 0,
+        firstRate: m > 0 ? st.rankCount[0] / m : 0, secondRate: m > 0 ? st.rankCount[1] / m : 0,
+        thirdRate: m > 0 ? st.rankCount[2] / m : 0, fourthRate: m > 0 ? st.rankCount[3] / m : 0,
+        rankCount: st.rankCount,
+        winRate: r > 0 ? w / r : 0, tsumoRate: w > 0 ? st.tsumoCount / w : 0,
+        dealInRate: r > 0 ? st.dealInCount / r : 0, riichiRate: r > 0 ? st.riichiCount / r : 0,
+        avgHan: w > 0 ? st.hanSum / w : 0,
+        avgWinPts: w > 0 ? st.winPtsSum / w : 0,
+        tobiCount: st.tobiCount,
+        yakumanCount: st.yakumanCount,
+        yakumanDetails: st.yakumanDetails,
+        // 名场面/风格/反向成就用的派生数据
+        hasDoubleRon: st.hasDoubleRon, hasTripleRon: st.hasTripleRon,
+        maxRonWinPts: st.maxRonWinPts, maxDealInLoss: st.maxDealInLoss,
+        maxRenchanStreak: st.maxRenchanStreak,
+        maxMatchDealIn: st.maxMatchDealIn, maxMatchRiichiDealIn: st.maxMatchRiichiDealIn, maxMatchRounds: st.maxMatchRounds,
+        minMatchSettle: st.minMatchSettle,
+        hasZeroDealInMatch: st.hasZeroDealInMatch,
+        hasComeback: st.hasComeback, hasStuckStreak: st.hasStuckStreak,
+        maxStuckStreak: st.maxStuckStreak,
+        // 额外原始计数供成就系统用
+        winCount: st.winCount, tsumoCount: st.tsumoCount, ronCount: st.ronCount,
+        dealInCount: st.dealInCount, riichiCount: st.riichiCount,
+        hanSum: st.hanSum, rounds: st.rounds, totalPts: st.totalPts
+      };
+    });
+  }
+
+  // 风格评级采用雀魂「风格属性」定义（只保留攻/防/速）：
+  //   攻：胡牌大小（取平均和了点，直接使用记分牌原始分）
+  //   防：不点炮（放铳率越低越好）
+  //   速：和牌速度（本作未记录和了巡数，以和牌率作为代理）
+  var POWER_TIERS = {
+    atk: [[28, "S"], [24, "A"], [20, "B"], [16, "C"]],
+    def: [[0.10, "S"], [0.115, "A"], [0.13, "B"], [0.15, "C"]],
+    speed: [[0.24, "S"], [0.22, "A"], [0.20, "B"], [0.18, "C"]]
+  };
+  var POWER_BADGES = {
+    atk: { icon: "🧨", iconClass: "gold-tint", name: "火力全开" },
+    def: { icon: "🐢", iconClass: "gold-tint", name: "忍者神龟" },
+    speed: { icon: "⚡", iconClass: "gold-glow-emoji", name: "快如闪电" }
+  };
+  function powerSBadgeHtml(kind, grade){
+    if (grade !== "S") return "";
+    var b = POWER_BADGES[kind];
+    if (!b) return "";
+    return '<span class="s-badge" title="' + b.name + '（' + kind + ' S 评价）"><span class="s-badge-ico ' + (b.iconClass || '') + '">' + b.icon + '</span>' + b.name + '</span>';
+  }
+  function gradePowerHigh(v, tiers){
+    for (var i = 0; i < tiers.length; i++){ if (v >= tiers[i][0]) return tiers[i][1]; }
+    return "D";
+  }
+  function gradePowerLow(v, tiers){
+    for (var i = 0; i < tiers.length; i++){ if (v <= tiers[i][0]) return tiers[i][1]; }
+    return "D";
+  }
+  function computePowerRating(stats){
+    return stats.map(function(s){
+      if (!s || !s.matches || !s.rounds) return { atk: "-", def: "-", speed: "-" };
+      return {
+        atk: gradePowerHigh(s.avgWinPts || 0, POWER_TIERS.atk),
+        def: gradePowerLow(s.dealInRate, POWER_TIERS.def),
+        speed: gradePowerHigh(s.winRate, POWER_TIERS.speed)
+      };
+    });
+  }
+  function computeTobiKing(stats){
+    var maxTobi = 0;
+    stats.forEach(function(s){ if (s.tobiCount > maxTobi) maxTobi = s.tobiCount; });
+    if (maxTobi === 0) return [];
+    var kings = [];
+    stats.forEach(function(s, i){ if (s.tobiCount === maxTobi) kings.push(i); });
+    return kings;
+  }
+
+  function render(){
+    if (!isValidPriorities(state.settings.players)) normalizePriorities(state.settings.players);
+    var c = compute(), s = state.settings;
+    var showCareer = state.showStats && computeCareerStats().some(function(x){ return x.matches > 0; });
+    var showDay = state.dayEnded && state.daySummary && state.daySummary.length > 0;
+    var showMatch = state.gameEnded;
+    document.getElementById("mainHeader").style.display = "";
+    document.getElementById("grid").style.display = "";
+    document.getElementById("matchSummary").classList.remove("show");
+    document.getElementById("daySummary").classList.remove("show");
+    document.getElementById("careerView").classList.remove("show");
+    document.getElementById("controlBar").style.display = "";
+    document.getElementById("roundName").textContent = roundName(c.displayRound);
+    document.getElementById("renchan").textContent = c.renchan;
+    document.getElementById("renchanBonus").textContent = c.renchan > 0 ? " +" + (c.renchan * 3) : "";
+    document.getElementById("onTable").textContent = c.onTable;
+    document.getElementById("dealerName").textContent = c.dealerIdx >= 0 ? s.players[c.dealerIdx].name : "-";
+    var totalCheck = c.pts.reduce(function(a,b){ return a+b; }, 0) + c.onTable * RIICHI_VALUE;
+    document.getElementById("total").textContent = totalCheck;
+    document.getElementById("totalChip").classList.toggle("warn", totalCheck !== s.startPoints * 4);
+    if (showCareer){
+      document.getElementById("mainHeader").style.display = "none";
+      document.getElementById("grid").style.display = "none";
+      document.getElementById("controlBar").style.display = "none";
+      document.getElementById("careerView").classList.add("show");
+      renderCareerView(c, s); return;
+    }
+    if (showDay){
+      document.getElementById("mainHeader").style.display = "none";
+      document.getElementById("grid").style.display = "none";
+      document.getElementById("controlBar").style.display = "none";
+      document.getElementById("daySummary").classList.add("show");
+      renderDaySummary(c, s); return;
+    }
+    if (showMatch){
+      document.getElementById("mainHeader").style.display = "none";
+      document.getElementById("grid").style.display = "none";
+      document.getElementById("matchSummary").classList.add("show");
+      renderMatchSummary(c, s);
+      document.getElementById("modeTabs").style.display = "none";
+      document.getElementById("winnersInfo").style.display = "none";
+      document.getElementById("note").style.display = "none";
+      document.getElementById("btnSubmit").style.display = "none";
+      return;
+    }
+    document.getElementById("modeTabs").style.display = "";
+    document.getElementById("winnersInfo").style.display = "";
+    document.getElementById("note").style.display = "";
+    document.getElementById("btnSubmit").style.display = "";
+    renderGrid(c, s);
+    renderControl(c, s);
+    renderAnimations();
+    renderToolBtnStates();
+  }
+
+  function renderGrid(c, s){
+    var grid = document.getElementById("grid");
+    var modeActive = currentMode !== null;
+    grid.innerHTML = "";
+    s.players.forEach(function(p, i){
+      var pos = (typeof p.priority === "number" && p.priority >= 1 && p.priority <= 4) ? (p.priority - 1) : (i % 4);
+      var card = document.createElement("div");
+      var cls = "player pos-" + pos;
+      if (modeActive) cls += " mode-active";
+      if (i === c.dealerIdx) cls += " dealer";
+      if (state.current.riichi[i]) cls += " riichi";
+      var isWinner = selectedWinners.some(function(w){ return w.idx === i; });
+      var isLoser = selectedLoser === i;
+      var isTenpai = tenpai[i];
+      if (currentMode === "draw"){ if (isTenpai) cls += " selected-tenpai"; }
+      else if (currentMode !== null){ if (isWinner) cls += " selected-winner"; else if (isLoser) cls += " selected-loser"; }
+      card.className = cls;
+      card.setAttribute("data-idx", i);
+      var rankClass = c.ranks[i] === 1 ? "r1" : (c.ranks[i] === 4 ? "r4" : "");
+      var settleClass = c.settle[i] > 0 ? "pos" : (c.settle[i] < 0 ? "neg" : "");
+      var settleStr = (c.settle[i] > 0 ? "+" : "") + c.settle[i];
+      var ptsClass = c.pts[i] < 0 ? "pts neg" : "pts";
+      var avBg = avatarBg(i);
+      var badges = "";
+      if (i === c.dealerIdx) badges += '<div class="badge-tag dealer-badge">庄</div>';
+      if (state.current.riichi[i]) badges += '<div class="badge-tag riichi-badge">立</div>';
+      if (currentMode === "draw" && isTenpai) badges += '<div class="badge-tag tenpai-badge">听</div>';
+      else if (currentMode !== null && isWinner) badges += '<div class="badge-tag winner-badge">和</div>';
+      else if (currentMode === "ron" && isLoser) badges += '<div class="badge-tag loser-badge">铳</div>';
+      var footerBtns = '';
+      if (currentMode === "draw"){
+        if (state.current.riichi[i]) footerBtns = '<span class="footer-status auto">立直 · 自动听</span>';
+        else footerBtns = '<button type="button" class="footer-btn ' + (isTenpai ? 'tenpai-on' : '') + '" data-tenpai="' + i + '">' + (isTenpai ? '✓ 听牌' : '标听') + '</button>';
+      } else {
+        footerBtns += '<button type="button" class="footer-btn ' + (state.current.riichi[i] ? 'riichi-on' : '') + '" data-riichi="' + i + '">' + (state.current.riichi[i] ? '立直中' : '立直') + '</button>';
+        if (currentMode === "ron") footerBtns += '<button type="button" class="footer-btn loser-btn' + (isLoser ? ' loser-on' : '') + '" data-loser="' + i + '">铳</button>';
+      }
+      var showHanPicker = (currentMode === "ron" || currentMode === "tsumo") && isWinner;
+      var bodyHtml;
+      if (showHanPicker){
+        var w = selectedWinners.find(function(x){ return x.idx === i; });
+        var hanVal = w.han > 0 ? String(w.han) : "";
+        var tierText = tierDisplay(w.han);
+        var quickHtml = QUICK_HAN_BUTTONS.map(function(qb){
+          var active = w.han === qb.han ? ' han-active' : '';
+          return '<button type="button" data-widx="' + i + '" data-hp-han="' + qb.han + '" class="' + active.trim() + '">' + qb.label + '</button>';
+        }).join('');
+        var yakWrapHtml = "";
+        var pickerCls = "han-picker";
+        if (w.han >= 13){
+          pickerCls += " has-yakuman";
+          var yList = w.yakumanList || [];
+          var cbsHtml = yakCheckboxesHtml(i, yList);
+          yakWrapHtml = '<div class="hp-yak-wrap"><div class="hp-yak-checkboxes">' + cbsHtml + '</div></div>';
+        }
+        bodyHtml = '<div class="' + pickerCls + '"><div class="hp-top"><input type="number" class="hp-input" data-widx="' + i + '" value="' + hanVal + '" placeholder="输入番数" min="1" max="99" inputmode="numeric"><span class="hp-tier" data-hptier="' + i + '">' + tierText + '</span><button type="button" class="hp-close" data-hp-close="' + i + '">×</button></div>' + yakWrapHtml + '<div class="hp-quick">' + quickHtml + '</div></div>';
+      } else {
+        bodyHtml = '<div class="' + ptsClass + '">' + c.pts[i] + '</div><div class="avatar" style="background:' + avBg + '">' + avatarInner(p) + '</div>';
+      }
+      card.innerHTML =
+        '<div class="card-header">' +
+          '<div class="wind-badge wind-' + WINDS_EN[c.winds[i]] + '">' + WINDS_CN[c.winds[i]] + '</div>' +
+          '<div class="name">' + escapeHtml(p.name) + '</div>' +
+          '<div class="settle-mini ' + settleClass + '">' + settleStr + '</div>' +
+          badges +
+        '</div>' +
+        '<div class="card-body">' + bodyHtml + '</div>' +
+        '<div class="card-footer"><span class="rank ' + rankClass + '">' + c.ranks[i] + '位</span>' + footerBtns + '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  function renderControl(c, s){
+    document.querySelectorAll("#modeTabs button").forEach(function(b){ b.className = b.getAttribute("data-mode") === currentMode ? "active" : ""; });
+    var wi = document.getElementById("winnersInfo");
+    var submitBtn = document.getElementById("btnSubmit");
+    if (currentMode === null){
+      wi.innerHTML = '<span class="hint-text">请先点击上方模式按钮（点炮 / 自摸 / 流局）激活</span>';
+      submitBtn.disabled = true;
+    } else if (currentMode === "draw"){
+      var tpCount = tenpai.filter(Boolean).length;
+      var riichiCount = state.current.riichi.filter(Boolean).length;
+      wi.innerHTML = '<span class="hint-text">点击「标听」切换听牌' + (riichiCount > 0 ? ' · 立直者(' + riichiCount + ')自动听牌' : '') + ' · 当前 ' + tpCount + '/4 听牌</span>';
+      submitBtn.disabled = false;
+    } else if (selectedWinners.length === 0){
+      wi.innerHTML = '<span class="hint-text">' + (currentMode === "ron" ? "点击玩家卡片选赢家（最多 3 家）" : "点击玩家卡片选赢家") + '</span>';
+      submitBtn.disabled = false;
+    } else {
+      wi.innerHTML = '<span class="hint-text" style="color:var(--green);font-style:normal;font-weight:700">↓ 在卡片上输入番数或点快捷按钮</span>';
+      submitBtn.disabled = false;
+    }
+  }
+
+  function renderToolBtnStates(){
+    var endBtn = document.getElementById("btnEndDay");
+    var lbl = endBtn.querySelector(".lbl"), ico = endBtn.querySelector(".ico");
+    if (state.dayEnded){ endBtn.classList.add("new-day"); lbl.textContent = "新一天"; ico.textContent = "🆕"; }
+    else { endBtn.classList.remove("new-day"); lbl.textContent = "完场"; ico.textContent = "🏁"; }
+  }
+
+  function renderMatchSummary(c, s){
+    var displayRound = c.displayRound;
+    var subtitleParts = [roundName(displayRound) + " 结束"];
+    if (state.endReason) subtitleParts.push(state.endReason);
+    document.getElementById("msSubtitle").textContent = subtitleParts.join(" · ");
+    var list = s.players.map(function(p, i){ return { name: p.name, avatar: p.avatar || "", pts: c.pts[i], settle: c.settle[i], rank: c.ranks[i], idx: i }; }).sort(function(a, b){ return a.rank - b.rank; });
+    var container = document.getElementById("msList");
+    container.innerHTML = "";
+    list.forEach(function(m){
+      var row = document.createElement("div");
+      row.className = "ms-row" + (m.rank === 1 ? " rank1" : "");
+      var settleCls = m.settle > 0 ? "pos" : (m.settle < 0 ? "neg" : "");
+      var sign = m.settle > 0 ? "+" : "";
+      var avBg = AVATAR_COLORS[m.idx % AVATAR_COLORS.length];
+      var trophy = m.rank === 1 ? '<div class="ms-trophy">🏆</div>' : '';
+      row.innerHTML = '<div class="ms-rank">' + m.rank + '</div>' + trophy + '<div class="ms-avatar" style="background:' + avBg + '">' + avatarInner(m) + '</div>' + '<div class="ms-info"><div class="ms-name">' + escapeHtml(m.name) + '</div><div class="ms-pts">' + m.pts + ' 点</div></div>' + '<div class="ms-settle ' + settleCls + '">' + sign + m.settle + '</div>';
+      container.appendChild(row);
+    });
+  }
+
+  function renderDaySummary(c, s){
+    document.getElementById("dsDate").textContent = state.dayEndedAt ? formatDate(state.dayEndedAt) : "";
+    var sorted = (state.daySummary || []).slice().sort(function(a, b){ return a.rank - b.rank; });
+    if (sorted.length === 0) return;
+    var champion = sorted[0], runners = sorted.slice(1);
+    var champRanks = champion.ranks || [0,0,0,0];
+    var champFirstRate = champion.matches > 0 ? Math.round(champRanks[0] / champion.matches * 100) : 0;
+    var champSign = champion.totalSettle > 0 ? "+" : "";
+    document.getElementById("championArea").innerHTML = '<div class="champion-card"><div class="champion-avatar" style="background:' + AVATAR_COLORS[0] + '">' + avatarInner(champion) + '</div><div class="champion-info"><div class="champion-title">👑 总冠军 · 第 1 位</div><div class="champion-name">' + escapeHtml(champion.name) + '</div><div class="champion-score">' + champSign + champion.totalSettle + '</div><div class="champion-stats"><span><b>' + champion.matches + '</b> 场</span><span>一位率 <b>' + champFirstRate + '%</b></span><span>顺位 <b>' + champRanks[0] + '/' + champRanks[1] + '/' + champRanks[2] + '/' + champRanks[3] + '</b></span></div></div></div>';
+    var runnersArea = document.getElementById("runnersArea");
+    runnersArea.innerHTML = "";
+    runners.forEach(function(r, idx){
+      var card = document.createElement("div");
+      card.className = "runner-card rank" + r.rank;
+      var rk = r.ranks || [0,0,0,0];
+      var settleCls = r.totalSettle > 0 ? "pos" : (r.totalSettle < 0 ? "neg" : "");
+      var sign = r.totalSettle > 0 ? "+" : "";
+      var avBg = AVATAR_COLORS[(idx + 1) % AVATAR_COLORS.length];
+      var medal = r.rank === 2 ? "🥈" : (r.rank === 3 ? "🥉" : "");
+      card.innerHTML = '<div class="runner-rank">' + r.rank + ' 位</div><div class="runner-avatar" style="background:' + avBg + '">' + avatarInner(r) + '</div><div class="runner-name">' + medal + ' ' + escapeHtml(r.name) + '</div><div class="runner-score ' + settleCls + '">' + sign + r.totalSettle + '</div><div class="runner-stats"><b>' + r.matches + '</b> 场 · 一位率 <b>' + (r.matches > 0 ? Math.round(rk[0] / r.matches * 100) : 0) + '%</b></div>';
+      runnersArea.appendChild(card);
+    });
+    var container = document.getElementById("daySummary");
+    container.querySelectorAll(".confetti").forEach(function(el){ el.remove(); });
+    for (var i = 0; i < 18; i++){
+      var el = document.createElement("div");
+      el.className = "confetti";
+      el.textContent = CONFETTI_EMOJIS[Math.floor(Math.random() * CONFETTI_EMOJIS.length)];
+      el.style.left = (Math.random() * 100) + "%";
+      el.style.animationDuration = (4 + Math.random() * 4) + "s";
+      el.style.animationDelay = (Math.random() * 5) + "s";
+      el.style.fontSize = (2 + Math.random() * 3) + "vh";
+      container.appendChild(el);
+    }
+  }
+
+  function renderCareerView(c, s){
+    var list = computeCareerStats();
+    var hasData = list.length > 0 && list[0].matches > 0;
+    var grid = document.getElementById("cvGrid");
+    if (!hasData){
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:2.4vh;padding-top:10vh">暂无历史数据<br><span style="font-size:1.6vh">完成至少一场东南战后显示</span></div>';
+      return;
+    }
+    var ratings = computePowerRating(list);
+    var tobiKings = computeTobiKing(list);
+    grid.innerHTML = "";
+    list.forEach(function(st, i){
+      var card = document.createElement("div");
+      card.className = "cv-card";
+      var settleCls = st.totalSettle > 0 ? "pos" : (st.totalSettle < 0 ? "neg" : "");
+      var sign = st.totalSettle > 0 ? "+" : "";
+      var avBg = avatarBg(i);
+      function pct(v){ return (v * 100).toFixed(1) + "%"; }
+      function num(v, d){ return v.toFixed(d || 2); }
+      var rating = ratings[i] || { atk: "-", def: "-", speed: "-" };
+      var avgWinPtsShow = num(st.avgWinPts || 0, 1);
+      var isTobiKing = tobiKings.indexOf(i) >= 0;
+      var tobiBadge = isTobiKing ? '<div class="cv-tobi-badge">💀 空中飞人 · 被飞 ' + st.tobiCount + ' 次</div>' : '';
+      var yakBadges = "";
+      if (st.yakumanCount > 0){
+        var yakEntries = Object.keys(st.yakumanDetails).map(function(name){
+          var mult = getYakumanMultiplier(name);
+          var suffix = mult > 1 ? "(2倍)" : "";
+          return name + suffix + "×" + st.yakumanDetails[name];
+        });
+        yakBadges = '<div class="cv-yak-badges">🌟 役满 ×' + st.yakumanCount + ' · ' + escapeHtml(yakEntries.join(" ")) + '</div>';
+      }
+      var powerRow = '<div class="cv-power-row">' +
+        '<span class="cv-power atk" title="攻 · 平均和了 ' + avgWinPtsShow + ' 点（雀魂定义：胡牌大小）">攻 ' + rating.atk + powerSBadgeHtml("atk", rating.atk) + '</span>' +
+        '<span class="cv-power def" title="防 · 放铳率 ' + pct(st.dealInRate) + '（雀魂定义：不点炮）">防 ' + rating.def + powerSBadgeHtml("def", rating.def) + '</span>' +
+        '<span class="cv-power speed" title="速 · 和了率 ' + pct(st.winRate) + '（雀魂定义：和牌速度，本作以和了率作代理）">速 ' + rating.speed + powerSBadgeHtml("speed", rating.speed) + '</span></div>';
+      card.innerHTML =
+        '<div class="cv-top"><div class="cv-avatar" style="background:' + avBg + '">' + avatarInner(st) + '</div><div class="cv-name">' + escapeHtml(st.name) + '</div></div>' +
+        tobiBadge +
+        '<div class="cv-settle ' + settleCls + '">' + sign + st.totalSettle + '</div>' +
+        powerRow +
+        yakBadges +
+        '<div class="cv-stats">' +
+          '<div class="cv-stat"><span class="k">场次</span><span class="v">' + st.matches + '</span></div>' +
+          '<div class="cv-stat"><span class="k">平均顺位</span><span class="v hi">' + num(st.avgRank) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">一位率</span><span class="v">' + pct(st.firstRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">二位率</span><span class="v">' + pct(st.secondRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">三位率</span><span class="v">' + pct(st.thirdRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">四位率</span><span class="v">' + pct(st.fourthRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">和了率</span><span class="v">' + pct(st.winRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">放铳率</span><span class="v">' + pct(st.dealInRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">自摸率</span><span class="v">' + pct(st.tsumoRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">立直率</span><span class="v">' + pct(st.riichiRate) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">平均翻数</span><span class="v">' + num(st.avgHan, 1) + '</span></div>' +
+          '<div class="cv-stat"><span class="k">平均和了点</span><span class="v">' + avgWinPtsShow + '</span></div>' +
+          '<div class="cv-stat"><span class="k">平均得点</span><span class="v">' + st.avgPts + '</span></div>' +
+        '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  function renderAnimations(){
+    var anim = state.lastWinAnim;
+    if (anim && typeof anim.id === "string" && typeof anim.winnerIdx === "number" && typeof anim.loserIdx === "number" && typeof anim.ts === "number" && anim.id !== lastPlayedAnimId){
+      if (Date.now() - anim.ts < 10000){ lastPlayedAnimId = anim.id; setTimeout(function(){ playCannonAnimation(anim.winnerIdx, anim.loserIdx); }, 120); }
+    }
+    var tanim = state.lastTsumoAnim;
+    if (tanim && typeof tanim.id === "string" && typeof tanim.winnerIdx === "number" && Array.isArray(tanim.payerIdxs) && typeof tanim.ts === "number" && tanim.id !== lastPlayedTsumoAnimId){
+      if (Date.now() - tanim.ts < 10000){ lastPlayedTsumoAnimId = tanim.id; setTimeout(function(){ playTsumoAnimation(tanim.winnerIdx, tanim.payerIdxs, tanim.winnerChange); }, 120); }
+    }
+  }
+  function playCannonAnimation(winnerIdx, loserIdx){
+    var winnerCard = document.querySelector('.player[data-idx="' + winnerIdx + '"]');
+    var loserCard = document.querySelector('.player[data-idx="' + loserIdx + '"]');
+    if (!winnerCard || !loserCard) return;
+    var wRect = winnerCard.getBoundingClientRect(), lRect = loserCard.getBoundingClientRect();
+    var startX = wRect.left + wRect.width / 2, startY = wRect.top + wRect.height / 2;
+    var endX = lRect.left + lRect.width / 2, endY = lRect.top + lRect.height / 2;
+    var dx = endX - startX, dy = endY - startY;
+    winnerCard.style.transition = "transform 0.15s ease-out";
+    winnerCard.style.transform = "scale(0.95)";
+    setTimeout(function(){ winnerCard.style.transform = ""; }, 150);
+    var shell = document.createElement('div');
+    shell.className = 'cannon-shell';
+    shell.textContent = '💣';
+    shell.style.left = startX + 'px'; shell.style.top = startY + 'px';
+    shell.style.setProperty('--dx', dx + 'px'); shell.style.setProperty('--dy', dy + 'px');
+    document.body.appendChild(shell);
+    shell.addEventListener('animationend', function(){
+      if (shell.parentNode) shell.remove();
+      explodeAt(endX, endY);
+      loserCard.classList.add('card-shake');
+      setTimeout(function(){ loserCard.classList.remove('card-shake'); }, 750);
+    }, { once: true });
+  }
+  function explodeAt(x, y){
+    var big = document.createElement('div');
+    big.className = 'explosion-big';
+    big.textContent = '💥';
+    big.style.left = x + 'px'; big.style.top = y + 'px';
+    document.body.appendChild(big);
+    big.addEventListener('animationend', function(){ if (big.parentNode) big.remove(); }, { once: true });
+    var particles = ['🔥','💥','⚡','✨','💢'];
+    for (var i = 0; i < 12; i++){
+      (function(i){
+        var p = document.createElement('div');
+        p.className = 'explosion-particle';
+        p.textContent = particles[i % particles.length];
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+        var angle = (Math.PI * 2 / 12) * i + Math.random() * 0.3;
+        var dist = 60 + Math.random() * 100;
+        p.style.setProperty('--px', (Math.cos(angle) * dist) + 'px');
+        p.style.setProperty('--py', (Math.sin(angle) * dist) + 'px');
+        document.body.appendChild(p);
+        p.addEventListener('animationend', function(){ if (p.parentNode) p.remove(); }, { once: true });
+      })(i);
+    }
+  }
+  function playTsumoAnimation(winnerIdx, payerIdxs, winnerChange){
+    var winnerCard = document.querySelector('.player[data-idx="' + winnerIdx + '"]');
+    if (!winnerCard) return;
+    var wRect = winnerCard.getBoundingClientRect();
+    var endX = wRect.left + wRect.width / 2, endY = wRect.top + wRect.height / 2;
+    var validPayers = [];
+    payerIdxs.forEach(function(pIdx){ var pc = document.querySelector('.player[data-idx="' + pIdx + '"]'); if (pc) validPayers.push({ card: pc, idx: pIdx }); });
+    var totalDelay = validPayers.length * 150;
+    validPayers.forEach(function(item, i){
+      var pRect = item.card.getBoundingClientRect();
+      var startX = pRect.left + pRect.width / 2, startY = pRect.top + pRect.height / 2;
+      var dx = endX - startX, dy = endY - startY;
+      setTimeout(function(){ item.card.style.transition = "transform 0.15s ease-out"; item.card.style.transform = "scale(0.96)"; setTimeout(function(){ item.card.style.transform = ""; }, 150); }, i * 150);
+      setTimeout(function(){
+        var coin = document.createElement('div');
+        coin.className = 'coin-fly';
+        coin.textContent = '🪙';
+        coin.style.left = startX + 'px'; coin.style.top = startY + 'px';
+        coin.style.setProperty('--dx', dx + 'px'); coin.style.setProperty('--dy', dy + 'px');
+        document.body.appendChild(coin);
+        coin.addEventListener('animationend', function(){ if (coin.parentNode) coin.remove(); }, { once: true });
+      }, i * 150 + 100);
+    });
+    setTimeout(function(){
+      winnerCard.style.transition = "transform 0.25s ease-out, box-shadow 0.3s ease-out";
+      winnerCard.style.transform = "scale(1.08)";
+      winnerCard.style.boxShadow = "0 0 6vh rgba(251,191,36,1), inset 0 0 4vh rgba(251,191,36,.5)";
+      setTimeout(function(){ winnerCard.style.transform = ""; winnerCard.style.boxShadow = ""; }, 700);
+      if (typeof winnerChange === "number" && winnerChange > 0){
+        var float = document.createElement('div');
+        float.className = 'coin-float';
+        float.textContent = '+' + winnerChange;
+        float.style.left = endX + 'px'; float.style.top = endY + 'px';
+        document.body.appendChild(float);
+        float.addEventListener('animationend', function(){ if (float.parentNode) float.remove(); }, { once: true });
+      }
+    }, totalDelay + 600);
+  }
+
+  document.getElementById("grid").addEventListener("click", function(e){
+    if (state.gameEnded || state.dayEnded) return;
+    // checkbox 特殊处理（click 事件）
+    var yakCb = e.target.closest(".hp-yak-checkboxes input[type='checkbox']");
+    if (yakCb){
+      if (yakCb.disabled) return;
+      var idxCb = Number(yakCb.getAttribute("data-widx"));
+      var wCb = selectedWinners.find(function(x){ return x.idx === idxCb; });
+      if (!wCb) return;
+      if (!wCb.yakumanList) wCb.yakumanList = [];
+      var cbName = yakCb.getAttribute("data-yak-cb");
+      if (yakCb.checked){
+        var conflictName = yakumanConflictWith(cbName, wCb.yakumanList);
+        if (conflictName){ yakCb.checked = false; return; }
+        if (wCb.yakumanList.indexOf(cbName) < 0) wCb.yakumanList.push(cbName);
+      } else {
+        var pos = wCb.yakumanList.indexOf(cbName);
+        if (pos >= 0) wCb.yakumanList.splice(pos, 1);
+      }
+      // 同步全部复选框：勾选态 + 不可复合项禁用态
+      syncYakCheckboxes(idxCb, wCb.yakumanList);
+      // 同步 han = 13 × 数量；全部取消时保留单个役满
+      wCb.han = 13 * Math.max(1, wCb.yakumanList.length);
+      var inpSync = document.querySelector('.hp-input[data-widx="' + idxCb + '"]');
+      if (inpSync) inpSync.value = wCb.han;
+      var tierSync = document.querySelector('[data-hptier="' + idxCb + '"]');
+      if (tierSync) tierSync.textContent = tierDisplay(wCb.han);
+      return;
+    }
+    if (e.target.closest(".hp-yak-checkboxes label")){
+      // 点击 label 由 checkbox 自身处理
+      return;
+    }
+    if (e.target.closest(".hp-yak-wrap")){
+      // 点击复选框区域空白，不触发
+      return;
+    }
+    if (e.target.closest(".han-picker")){
+      var quickBtn = e.target.closest("[data-hp-han]");
+      if (quickBtn){
+        var wIdx = Number(quickBtn.getAttribute("data-widx"));
+        var hanVal = Number(quickBtn.getAttribute("data-hp-han"));
+        var w = selectedWinners.find(function(x){ return x.idx === wIdx; });
+        if (w){
+          w.han = hanVal;
+          if (hanVal < 13) w.yakumanList = [];
+          render();
+        }
+        return;
+      }
+      var closeBtn = e.target.closest("[data-hp-close]");
+      if (closeBtn){ onCardClick(Number(closeBtn.getAttribute("data-hp-close"))); return; }
+      return;
+    }
+    var riichiBtn = e.target.closest("[data-riichi]");
+    if (riichiBtn){
+      var idx = Number(riichiBtn.getAttribute("data-riichi"));
+      Sound.unlock();
+      var wasOn = state.current.riichi[idx];
+      state.current.riichi[idx] = !wasOn;
+      if (!wasOn) Sound.play();
+      if (currentMode === "draw") tenpai[idx] = state.current.riichi[idx];
+      save(); render(); return;
+    }
+    if (currentMode === null) return;
+    var loserBtn = e.target.closest("[data-loser]");
+    if (loserBtn && currentMode === "ron"){
+      var lidx = Number(loserBtn.getAttribute("data-loser"));
+      if (selectedWinners.some(function(w){ return w.idx === lidx; })) return;
+      selectedLoser = (selectedLoser === lidx) ? -1 : lidx;
+      render(); return;
+    }
+    var tenpaiBtn = e.target.closest("[data-tenpai]");
+    if (tenpaiBtn && currentMode === "draw"){
+      var tidx = Number(tenpaiBtn.getAttribute("data-tenpai"));
+      if (state.current.riichi[tidx]) return;
+      tenpai[tidx] = !tenpai[tidx];
+      render(); return;
+    }
+    var card = e.target.closest(".player[data-idx]");
+    if (!card) return;
+    Sound.unlock();
+    onCardClick(Number(card.getAttribute("data-idx")));
+  });
+
+  document.getElementById("grid").addEventListener("input", function(e){
+    var inp = e.target.closest(".hp-input");
+    if (!inp) return;
+    var idx = Number(inp.getAttribute("data-widx"));
+    var w = selectedWinners.find(function(x){ return x.idx === idx; });
+    if (!w) return;
+    w.han = parseInt(inp.value, 10) || 0;
+    // 手输清空 checkbox（避免手输值和 checkbox 状态冲突）
+    if ((w.yakumanList || []).length > 0){
+      w.yakumanList = [];
+      var card2 = inp.closest(".player");
+      if (card2){
+        card2.querySelectorAll(".hp-yak-checkboxes input[type='checkbox']").forEach(function(cb){ cb.checked = false; });
+        card2.querySelectorAll(".hp-yak-checkboxes label").forEach(function(lb){ lb.classList.remove("checked"); });
+      }
+    }
+    var tierEl = document.querySelector('[data-hptier="' + idx + '"]');
+    if (tierEl) tierEl.textContent = tierDisplay(w.han);
+    document.querySelectorAll('[data-widx="' + idx + '"][data-hp-han]').forEach(function(b){
+      b.classList.toggle("han-active", w.han === Number(b.getAttribute("data-hp-han")));
+    });
+    // 切换役满模式（显示/隐藏复选框）
+    var card = inp.closest(".player");
+    if (card){
+      var picker = card.querySelector(".han-picker");
+      var yakWrap = picker ? picker.querySelector(".hp-yak-wrap") : null;
+      if (w.han >= 13){
+        if (picker) picker.classList.add("has-yakuman");
+        if (!yakWrap && picker){
+          var cbsHtml = yakCheckboxesHtml(idx, w.yakumanList || []);
+          var yakHtml = '<div class="hp-yak-wrap"><div class="hp-yak-checkboxes">' + cbsHtml + '</div></div>';
+          var quickEl = picker.querySelector(".hp-quick");
+          if (quickEl) quickEl.insertAdjacentHTML("beforebegin", yakHtml);
+        }
+      } else {
+        if (picker) picker.classList.remove("has-yakuman");
+        if (yakWrap) yakWrap.remove();
+        w.yakumanList = [];
+      }
+    }
+  });
+
+  function onCardClick(idx){
+    if (currentMode === null) return;
+    if (currentMode === "draw"){
+      if (state.current.riichi[idx]) return;
+      tenpai[idx] = !tenpai[idx];
+    } else if (currentMode === "tsumo"){
+      if (selectedWinners.some(function(w){ return w.idx === idx; })) selectedWinners = [];
+      else selectedWinners = [{ idx: idx, han: 0, yakumanList: [] }];
+    } else if (currentMode === "ron"){
+      var existing = selectedWinners.findIndex(function(w){ return w.idx === idx; });
+      if (existing >= 0) selectedWinners.splice(existing, 1);
+      else {
+        if (selectedWinners.length >= 3){ alert("点炮最多 3 家同时和（三响）。如要换人请先取消一家。"); return; }
+        if (selectedLoser === idx) selectedLoser = -1;
+        selectedWinners.push({ idx: idx, han: 0, yakumanList: [] });
+      }
+    }
+    render();
+  }
+
+  document.getElementById("modeTabs").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    var newMode = btn.getAttribute("data-mode");
+    if (currentMode === newMode){
+      currentMode = null; selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+    } else {
+      var prevMode = currentMode;
+      var keepWinners = (prevMode === "ron" && newMode === "tsumo") || (prevMode === "tsumo" && newMode === "ron");
+      currentMode = newMode;
+      if (!keepWinners) selectedWinners = [];
+      if (currentMode !== "ron") selectedLoser = -1;
+      if (currentMode === "tsumo" && selectedWinners.length > 1){
+        var first = selectedWinners[0];
+        selectedWinners = [{ idx: first.idx, han: first.han, yakumanList: (first.yakumanList || []).slice() }];
+      }
+      if (currentMode === "draw"){
+        tenpai = [false, false, false, false];
+        for (var i = 0; i < 4; i++) if (state.current.riichi[i]) tenpai[i] = true;
+      } else { tenpai = [false, false, false, false]; }
+    }
+    render();
+  });
+
+  document.getElementById("btnSubmit").addEventListener("click", onSubmit);
+
+  function onSubmit(){
+    if (currentMode === null){ alert("请先点击上方模式按钮（点炮 / 自摸 / 流局）"); return; }
+    if (state.dayEnded){ alert("今日已完场，请点开新一天后再继续"); return; }
+    if (state.gameEnded){ alert("比赛已结束，请点开新一场或撤销后再继续"); return; }
+    var s = state.settings;
+    var pv = computePreview(), changes = pv.changes;
+    var riichiCount = state.current.riichi.filter(Boolean).length;
+    var c = compute();
+    var winnersForRecord = [];
+    if (currentMode !== "draw"){
+      if (selectedWinners.length === 0){ alert("请选择赢家"); return; }
+      if (selectedWinners.some(function(w){ return w.han <= 0; })){ alert("请在卡片上输入所有赢家的番数"); return; }
+      if (currentMode === "ron" && selectedLoser < 0){ alert("请点击卡片上的「铳」选择放铳者"); return; }
+      winnersForRecord = selectedWinners.map(function(w){
+        var obj = { idx: w.idx, han: w.han };
+        if (w.han >= 13){
+          var names = (w.yakumanList || []).slice();
+          if (names.length > 0){
+            obj.han = 13 * names.length;
+            obj.yakuman = names.join(",");
+          }
+        }
+        return obj;
+      });
+    }
+    var renchan;
+    if (currentMode === "draw") renchan = c.dealerIdx >= 0 && tenpai[c.dealerIdx] === true;
+    else renchan = winnersForRecord.some(function(w){ return w.idx === c.dealerIdx; });
+    var allLastDealerWin = false;
+    if (c.currentRound === 8 && currentMode !== "draw" && renchan){
+      var sim = simulateAfter(changes);
+      allLastDealerWin = true;
+      if (sim.ranks[c.dealerIdx] === 1 && sim.pts[c.dealerIdx] >= s.westGate) renchan = false;
+      else renchan = true;
+    }
+    if (currentMode === "draw") state.carryover += riichiCount; else state.carryover = 0;
+    var note = document.getElementById("note").value.trim();
+    var record = {
+      mode: currentMode, changes: changes, renchan: renchan, note: note,
+      losers: currentMode === "ron" ? [selectedLoser] : [],
+      winners: winnersForRecord, riichiCount: riichiCount, tenpai: tenpai.slice(),
+      riichis: state.current.riichi.slice(),
+      willEnd: currentMode === "draw" && pv.willEnd === true
+    };
+    record.winner = winnersForRecord.length > 0 ? winnersForRecord[0].idx : -1;
+    record.han = winnersForRecord.length > 0 ? winnersForRecord[0].han : 0;
+    if (currentMode === "tsumo" && winnersForRecord.length > 0){
+      var widx = winnersForRecord[0].idx;
+      var payerIdxs = [];
+      for (var pi = 0; pi < 4; pi++) if (pi !== widx) payerIdxs.push(pi);
+      state.lastTsumoAnim = { id: Date.now() + "_" + Math.floor(Math.random() * 100000), winnerIdx: widx, payerIdxs: payerIdxs, winnerChange: changes[widx], ts: Date.now() };
+      state.lastWinAnim = null;
+    } else if (currentMode === "ron" && winnersForRecord.length > 0 && selectedLoser >= 0){
+      state.lastWinAnim = { id: Date.now() + "_" + Math.floor(Math.random() * 100000), winnerIdx: winnersForRecord[0].idx, loserIdx: selectedLoser, ts: Date.now() };
+      state.lastTsumoAnim = null;
+    } else { state.lastWinAnim = null; state.lastTsumoAnim = null; }
+    var completedRound = c.currentRound;
+    state.records.push(record);
+    state.current.riichi = [false, false, false, false];
+    var nc = compute();
+    state.gameEnded = false; state.endReason = "";
+    var flown = -1;
+    for (var i = 0; i < 4; i++) if (nc.pts[i] <= 0) { flown = i; break; }
+    if (flown >= 0){ state.gameEnded = true; state.endReason = s.players[flown].name + " 被飞"; }
+    else if (currentMode === "draw" && pv.willEnd){
+      state.gameEnded = true;
+      if (c.currentRound === 8) state.endReason = "南4局流局结束，有人达到 " + s.westGate;
+      else state.endReason = roundName(c.currentRound) + "流局结束，有人达到 " + s.westGate;
+      state.carryover = 0;
+    }
+    else if (c.currentRound === 8 && !renchan){
+      var allBelow = nc.pts.every(function(p){ return p < s.westGate; });
+      if (!allBelow){
+        state.gameEnded = true;
+        if (allLastDealerWin) state.endReason = "南4局庄家第一且达到 " + s.westGate + "，终局";
+        else state.endReason = "南4局结束，有人达到 " + s.westGate;
+      }
+    }
+    else if (nc.currentRound > 8){
+      for (var i = 0; i < 4; i++){ if (nc.pts[i] >= s.westGate){ state.gameEnded = true; state.endReason = s.players[i].name + " 达到 " + s.westGate; break; } }
+    }
+    if (state.gameEnded) state.finalRound = completedRound;
+    maybeSaveMatch();
+    selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+    document.getElementById("note").value = "";
+    currentMode = null;
+    save(); render();
+  }
+
+  document.getElementById("btnUndo").addEventListener("click", function(){
+    if (state.dayEnded){ alert("今日已完场，请先点开新一天"); return; }
+    if (state.records.length === 0) return;
+    var wasSaved = state.matchSaved && state.history && state.history.length > 0;
+    if (!confirm(wasSaved ? "撤销最后一局？已保存的战绩也会被移除。" : "撤销最后一局？")) return;
+    state.records.pop();
+    if (wasSaved){
+      state.history.shift();
+      if (state.careerHistory && state.careerHistory.length > 0) state.careerHistory.shift();
+      state.matchSaved = false;
+    }
+    state.carryover = recalcCarryover();
+    state.current.riichi = [false, false, false, false];
+    state.lastWinAnim = null; state.lastTsumoAnim = null;
+    recheckGameEnd(); maybeSaveMatch();
+    selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+    currentMode = null;
+    save(); render();
+  });
+
+  document.getElementById("btnRecords").addEventListener("click", function(){
+    var list = document.getElementById("recList");
+    list.innerHTML = "";
+    if (state.records.length === 0){ list.innerHTML = '<div class="history-empty">暂无记录</div>'; }
+    else {
+      var roundCounter = 1;
+      state.records.forEach(function(r, idx){
+        var thisRound = roundCounter;
+        if (r.renchan !== true) roundCounter++;
+        var winnersList = r.winners || (typeof r.winner === "number" && r.winner >= 0 ? [{ idx: r.winner, han: r.han }] : []);
+        var div = document.createElement("div");
+        div.className = "rec";
+        var s = state.settings;
+        var chgStr = r.changes.map(function(v, i){ var nn = Number(v) || 0; return s.players[i].name + (nn > 0 ? "+" : "") + nn; }).join("  ");
+        var tags = "";
+        if (r.renchan === true) tags += '<span class="tag renchan">连庄</span>';
+        if (r.riichiCount > 0) tags += '<span class="tag riichi">立直×' + r.riichiCount + '</span>';
+        if (r.mode === "draw" || winnersList.length === 0) tags += '<span class="tag draw">流局</span>';
+        else {
+          winnersList.forEach(function(w){
+            if (typeof w.idx !== "number" || !s.players[w.idx]) return;
+            var tagCls = r.mode === "tsumo" ? 'tsumo' : 'win';
+            tags += '<span class="tag ' + tagCls + '">' + escapeHtml(s.players[w.idx].name) + (r.mode === "tsumo" ? '自摸' : '和') + '</span>';
+            if (w.han > 0) tags += '<span class="tag han">' + w.han + '翻</span>';
+            if (w.han >= 13){
+              var yakNames = (w.yakuman || "").split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+              if (yakNames.length === 0){
+                var defCount = Math.max(1, Math.floor(w.han / 13));
+                for (var k = 0; k < defCount; k++) yakNames.push("役满");
+              }
+              yakNames.forEach(function(name){
+                var mult = getYakumanMultiplier(name);
+                var suffix = mult > 1 ? "(2倍)" : "";
+                tags += '<span class="tag yakuman">' + escapeHtml(name + suffix) + '</span>';
+              });
+            }
+          });
+          if (winnersList.length > 1) tags += '<span class="tag multi">' + winnersList.length + '响</span>';
+        }
+        div.innerHTML = '<div class="meta"><div><span class="round">' + roundName(thisRound) + '</span>' + tags + '</div><div class="chg">' + escapeHtml(chgStr) + (r.note ? ' · ' + escapeHtml(r.note) : '') + '</div></div><button data-del="' + idx + '">删除</button>';
+        list.appendChild(div);
+      });
+      list.querySelectorAll("button[data-del]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var i = Number(btn.getAttribute("data-del"));
+          var wasSaved = state.matchSaved && state.history && state.history.length > 0;
+          if (!confirm(wasSaved ? "删除这条记录？已保存的战绩也会被移除。" : "删除这条记录？")) return;
+          state.records.splice(i, 1);
+          if (wasSaved){ state.history.shift(); if (state.careerHistory && state.careerHistory.length > 0) state.careerHistory.shift(); state.matchSaved = false; }
+          state.carryover = recalcCarryover(); recheckGameEnd(); maybeSaveMatch();
+          save(); render();
+          document.getElementById("recordsModal").classList.remove("open");
+        });
+      });
+    }
+    document.getElementById("recordsModal").classList.add("open");
+  });
+  document.getElementById("btnCloseRecords").addEventListener("click", function(){ document.getElementById("recordsModal").classList.remove("open"); });
+
+  document.getElementById("btnHistory").addEventListener("click", function(){
+    var list = document.getElementById("historyList");
+    list.innerHTML = "";
+    if (!state.history || state.history.length === 0){ list.innerHTML = '<div class="history-empty">今日暂无战绩</div>'; }
+    else {
+      state.history.forEach(function(m){
+        var div = document.createElement("div");
+        div.className = "history-item";
+        var head = '<div class="hi-head"><span>' + escapeHtml(formatMatchTime(m.endedAt)) + '</span><span class="hi-reason">' + escapeHtml(m.reason) + '</span></div>';
+        var playersHtml = (m.players || []).slice().sort(function(a, b){ return a.rank - b.rank; }).map(function(p){
+          var cls = p.rank === 1 ? "hi-rank1" : "";
+          var settleCls = p.settle > 0 ? "hi-settle-pos" : "hi-settle-neg";
+          var sign = p.settle > 0 ? "+" : "";
+          return '<div class="hi-player ' + cls + '"><span>' + p.rank + '位 ' + escapeHtml(p.name) + '</span><span>' + p.pts + ' <b class="' + settleCls + '">' + sign + p.settle + '</b></span></div>';
+        }).join("");
+        div.innerHTML = head + playersHtml;
+        list.appendChild(div);
+      });
+    }
+    document.getElementById("historyModal").classList.add("open");
+  });
+  document.getElementById("btnCloseHistory").addEventListener("click", function(){ document.getElementById("historyModal").classList.remove("open"); });
+
+  document.getElementById("btnCareer").addEventListener("click", function(){ state.showStats = true; save(); render(); });
+  document.getElementById("btnCloseCareerView").addEventListener("click", function(){ state.showStats = false; save(); render(); });
+  document.getElementById("btnCloseCareer").addEventListener("click", function(){ document.getElementById("careerModal").classList.remove("open"); });
+
+  /* ==================== 成就系统 ==================== */
+  var ACH_CATEGORIES = [
+    { id: "yakuman", label: "🌟 役满", defs: [] },
+    { id: "special", label: "💀 特殊", defs: [] }
+  ];
+  ACH_CATEGORIES[0].defs = YAKUMAN_PRESETS.map(function(y){
+    return {
+      id: "yk_" + y.name, icon: y.icon, name: y.name,
+      desc: "累计 " + y.name + " ×1",
+      check: function(p){ return p.yakumanDetails && (p.yakumanDetails[y.name] || 0) >= 1; },
+      detail: function(p){ var c = (p.yakumanDetails && p.yakumanDetails[y.name]) || 0; return c > 0 ? "×" + c : ""; }
+    };
+  });
+  ACH_CATEGORIES[0].defs = ACH_CATEGORIES[0].defs.concat([
+    { id: "atk_yakuman_1", icon: "🌟", name: "役满初体验", desc: "累计役满 ×1", check: function(p){ return p.yakumanCount >= 1; } },
+    { id: "atk_yakuman_3", icon: "✨", name: "役满达人", desc: "累计役满 ×3", check: function(p){ return p.yakumanCount >= 3; } },
+    { id: "atk_yakuman_5", icon: "💫", name: "役满王者", desc: "累计役满 ×5", check: function(p){ return p.yakumanCount >= 5; } }
+  ]);
+  ACH_CATEGORIES[1].defs = [
+    { id: "sp_tobi_king", icon: "💀", name: "空中飞人", desc: "4 人中被飞次数最多", check: function(p, all){
+      var maxTobi = 0; all.forEach(function(s){ if (s.tobiCount > maxTobi) maxTobi = s.tobiCount; });
+      return maxTobi > 0 && p.tobiCount === maxTobi;
+    } },
+    { id: "sp_tobi_1", icon: "💀", name: "首飞", desc: "首次被飞", check: function(p){ return p.tobiCount >= 1; } },
+    { id: "sp_tobi_3", icon: "☠", name: "三连飞", desc: "累计被飞 ≥3", check: function(p){ return p.tobiCount >= 3; } },
+    { id: "sp_negative", icon: "💸", name: "散财童子", desc: "累计结算 ≤ -200（≥10 场）", check: function(p){ return p.matches >= 10 && p.totalSettle <= -200; } },
+    // 名场面
+    { id: "sp_double_ron", icon: "💥", name: "一炮双响", desc: "单局 2 家同时和牌", check: function(p){ return !!p.hasDoubleRon; } },
+    { id: "sp_triple_ron", icon: "🎆", name: "三响时刻", desc: "单局 3 家同时和牌", check: function(p){ return !!p.hasTripleRon; } },
+    { id: "sp_renchan5", icon: "👑", name: "庄家の尊严", desc: "单场连续连庄 ≥5 次", check: function(p){ return p.maxRenchanStreak >= 5; } },
+    { id: "sp_one_punch", icon: "🥊", name: "一拳超人", desc: "单局荣和得点 ≥ 192", check: function(p){ return p.maxRonWinPts >= 192; } },
+    { id: "sp_thunder", icon: "🌩", name: "晴天霹雳", desc: "单局放铳失分 ≥ 96", check: function(p){ return p.maxDealInLoss >= 96; } },
+    { id: "sp_comeback", icon: "🪃", name: "绝地翻盘", desc: "单场曾落后 ≥80 分，最终一位", check: function(p){ return !!p.hasComeback; } },
+    // 风格勋章
+    { id: "sp_riichi_rush", icon: "🚀", name: "即立狂魔", desc: "生涯立直率 ≥ 25%（≥10 场）", check: function(p){ return p.matches >= 10 && p.riichiRate >= 0.25; } },
+    { id: "sp_ninja", icon: "🥷", name: "忍者之道", desc: "单场 0 放铳且完成 ≥8 局", check: function(p){ return !!p.hasZeroDealInMatch; } },
+    { id: "sp_tsumo_master", icon: "🀄", name: "自摸の匠", desc: "生涯自摸率 ≥ 30%（≥10 场）", check: function(p){ return p.matches >= 10 && p.tsumoRate >= 0.3; } },
+    { id: "sp_ironman", icon: "🛡️", name: "铁人", desc: "单场打满 ≥ 12 局", check: function(p){ return p.maxMatchRounds >= 12; } },
+    // 反向幽默
+    { id: "sp_autocannon", icon: "🤖", name: "全自动点炮机", desc: "单场立直时放铳 ≥ 4 次", check: function(p){ return p.maxMatchRiichiDealIn >= 4; } },
+    { id: "sp_big_spender", icon: "📉", name: "散财机器", desc: "单场结算 ≤ -150", check: function(p){ return p.minMatchSettle <= -150; } },
+    { id: "sp_stuck", icon: "🏃", name: "陪跑多年", desc: "连续 3 场三位或四位", check: function(p){ return !!p.hasStuckStreak; } },
+    { id: "sp_fourth4", icon: "4️⃣", name: "四的执念", desc: "生涯四位次数 ≥ 4", check: function(p){ return !!(p.rankCount && p.rankCount[3] >= 4); } }
+  ];
+
+  var currentAchPlayer = "p0";
+  var currentAchCat = "yakuman";
+
+  function computeAchievementStats(){
+    var cs = computeCareerStats();
+    var personal = cs.map(function(p){
+      // 用 computeCareerStats 的完整数据（含 winCount 等原始字段）
+      return {
+        name: p.name,
+        matches: p.matches,
+        rankCount: p.rankCount,
+        winCount: p.winCount,
+        tsumoCount: p.tsumoCount,
+        ronCount: p.ronCount,
+        dealInCount: p.dealInCount,
+        riichiCount: p.riichiCount,
+        rounds: p.rounds,
+        hanSum: p.hanSum,
+        totalSettle: p.totalSettle,
+        totalPts: p.totalPts,
+        yakumanCount: p.yakumanCount,
+        tobiCount: p.tobiCount,
+        yakumanDetails: p.yakumanDetails,
+        avgRank: p.avgRank, firstRate: p.firstRate,
+        winRate: p.winRate, tsumoRate: p.tsumoRate,
+        dealInRate: p.dealInRate, riichiRate: p.riichiRate,
+        avgHan: p.avgHan, avgWinPts: p.avgWinPts, avgPts: p.avgPts,
+        hasDoubleRon: p.hasDoubleRon, hasTripleRon: p.hasTripleRon,
+        maxRonWinPts: p.maxRonWinPts, maxDealInLoss: p.maxDealInLoss,
+        maxRenchanStreak: p.maxRenchanStreak,
+        maxMatchDealIn: p.maxMatchDealIn, maxMatchRiichiDealIn: p.maxMatchRiichiDealIn, maxMatchRounds: p.maxMatchRounds,
+        minMatchSettle: p.minMatchSettle,
+        hasZeroDealInMatch: p.hasZeroDealInMatch,
+        hasComeback: p.hasComeback, hasStuckStreak: p.hasStuckStreak
+      };
+    });
+    return { personal: personal };
+  }
+
+  function openAchievements(){
+    currentAchPlayer = "p0";
+    currentAchCat = "yakuman";
+    renderAchievements();
+    document.getElementById("achievementsModal").classList.add("open");
+  }
+  function renderAchievements(){
+    var stats = computeAchievementStats();
+    var playerTabsEl = document.getElementById("achPlayerTabs");
+    var catEl = document.getElementById("achCatTabs");
+    playerTabsEl.innerHTML = "";
+    var playerTabs = [];
+    state.settings.players.forEach(function(p, i){ playerTabs.push({ id: "p" + i, label: p.name }); });
+    if (!playerTabs.some(function(t){ return t.id === currentAchPlayer; })) currentAchPlayer = playerTabs.length ? playerTabs[0].id : "";
+    playerTabs.forEach(function(t){
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.textContent = t.label;
+      btn.setAttribute("data-ach-player", t.id);
+      if (t.id === currentAchPlayer) btn.className = "active";
+      playerTabsEl.appendChild(btn);
+    });
+    catEl.innerHTML = "";
+    catEl.style.display = "flex";
+    ACH_CATEGORIES.forEach(function(cat){
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.textContent = cat.label;
+      btn.setAttribute("data-ach-cat", cat.id);
+      if (cat.id === currentAchCat) btn.className = "active";
+      catEl.appendChild(btn);
+    });
+    var grid = document.getElementById("achGrid");
+    var progressEl = document.getElementById("achProgress");
+    var pIdx = Number(currentAchPlayer.substring(1));
+    var p = stats.personal[pIdx];
+    var cat = ACH_CATEGORIES.find(function(c){ return c.id === currentAchCat; });
+    if (!p || !cat) return;
+    var unlocked2 = 0;
+    cat.defs.forEach(function(d){
+      var ok = d.check.length > 1 ? d.check(p, stats.personal) : d.check(p);
+      if (ok) unlocked2++;
+    });
+    progressEl.innerHTML = "已解锁 <b>" + unlocked2 + "</b> / " + cat.defs.length;
+    grid.innerHTML = "";
+    cat.defs.forEach(function(d){
+      var ok = d.check.length > 1 ? d.check(p, stats.personal) : d.check(p);
+      var detailText = "";
+      if (ok && typeof d.detail === "function"){ var dt = d.detail(p); if (dt) detailText = ' <span style="color:var(--gold);font-weight:700">' + escapeHtml(dt) + '</span>'; }
+      var card = document.createElement("div");
+      card.className = "ach-card " + (ok ? "unlocked" : "locked");
+      card.innerHTML = '<div class="ach-icon">' + d.icon + '</div><div class="ach-name">' + escapeHtml(d.name) + detailText + '</div><div class="ach-desc">' + escapeHtml(d.desc) + '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  document.getElementById("btnAchievements").addEventListener("click", openAchievements);
+  document.getElementById("btnCloseAchievements").addEventListener("click", function(){ document.getElementById("achievementsModal").classList.remove("open"); });
+  document.getElementById("achPlayerTabs").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-ach-player]");
+    if (!btn) return;
+    currentAchPlayer = btn.getAttribute("data-ach-player");
+    renderAchievements();
+  });
+  document.getElementById("achCatTabs").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-ach-cat]");
+    if (!btn) return;
+    currentAchCat = btn.getAttribute("data-ach-cat");
+    renderAchievements();
+  });
+
+  document.getElementById("btnEndDay").addEventListener("click", endDay);
+  document.getElementById("btnNewMatch").addEventListener("click", startNewMatch);
+  document.getElementById("btnNewDay").addEventListener("click", startNewDay);
+
+  function checkZeroSum(){
+    var s = state.settings, errors = [];
+    for (var hi = 0; hi < state.history.length; hi++){
+      var match = state.history[hi];
+      var startPts = (match.settings && typeof match.settings.startPoints === "number") ? match.settings.startPoints : s.startPoints;
+      var pts = [startPts, startPts, startPts, startPts];
+      var carryover = 0, roundCounter = 1;
+      for (var ri = 0; ri < match.records.length; ri++){
+        var rec = match.records[ri];
+        for (var pi = 0; pi < 4; pi++) pts[pi] += (Number(rec.changes[pi]) || 0);
+        if (rec.mode === "draw") {
+          if (rec.willEnd === true) carryover = 0;
+          else carryover += (rec.riichiCount || 0);
+        } else {
+          carryover = 0;
+        }
+        var sumWithTable = pts.reduce(function(a,b){ return a+b; }, 0) + carryover * RIICHI_VALUE;
+        if (sumWithTable !== startPts * 4) errors.push("第" + (hi+1) + "场 [" + formatMatchTime(match.endedAt) + "] " + roundName(roundCounter) + "（记录#" + (ri+1) + "）：总和=" + sumWithTable + " ≠ " + (startPts*4) + "（差" + (sumWithTable - startPts*4) + "）");
+        if (rec.renchan !== true) roundCounter++;
+      }
+      var finalSum = 0;
+      for (var i = 0; i < 4; i++){ if (match.players && match.players[i]) finalSum += (Number(match.players[i].pts) || 0); }
+      if (finalSum !== startPts * 4) errors.push("第" + (hi+1) + "场 [" + formatMatchTime(match.endedAt) + "] 最终：pts 总和=" + finalSum + " ≠ " + (startPts*4));
+    }
+    return errors;
+  }
+
+  function endDay(){
+    if (state.dayEnded){ startNewDay(); return; }
+    if (state.records.length > 0 && !state.gameEnded){
+      if (!confirm("当前对局尚未结束，是否将其作为一场比赛结算并完场？")) return;
+      state.gameEnded = true; state.endReason = state.endReason || "手动完场";
+      if (state.finalRound <= 0){
+        var lastR = computeLastRoundFromRecords(state.records), c = compute();
+        state.finalRound = lastR > 0 ? lastR : c.currentRound;
+      }
+      saveMatchToHistory();
+    } else if (state.records.length > 0 && state.gameEnded && !state.matchSaved){ saveMatchToHistory(); }
+    if (state.history.length === 0){ alert("还没有任何已完成的比赛，无法完场。"); return; }
+    var zeroErrors = checkZeroSum();
+    if (zeroErrors.length > 0){
+      var msg = "⚠️ 零和检查发现 " + zeroErrors.length + " 处异常：\n\n" + zeroErrors.slice(0, 8).join("\n");
+      if (zeroErrors.length > 8) msg += "\n\n...还有 " + (zeroErrors.length - 8) + " 处未显示";
+      alert(msg);
+      if (!confirm("是否仍然继续完场？")) return;
+    }
+    if (!confirm("确认完场？将汇总今日全部 " + state.history.length + " 场比赛。")) return;
+    state.daySummary = computeDaySummary();
+    state.dayEnded = true; state.dayEndedAt = new Date().toISOString();
+    state.lastWinAnim = null; state.lastTsumoAnim = null;
+    save(); render();
+    try {
+      var dataStr = JSON.stringify(state, null, 2);
+      var blob = new Blob([dataStr], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "mahjong_backup_" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch(e){}
+  }
+
+  function startNewMatch(){
+    if (state.records.length === 0 && !state.gameEnded){ alert("当前没有进行中的对局"); return; }
+    if (!confirm("开始新一场？当前对局记录将清空，战绩已保存到历史。")) return;
+    state.records = []; state.carryover = 0;
+    state.current = { riichi: [false, false, false, false] };
+    state.gameEnded = false; state.endReason = ""; state.finalRound = 0; state.matchSaved = false;
+    state.lastWinAnim = null; state.lastTsumoAnim = null;
+    state.dayEnded = false; state.daySummary = []; state.dayEndedAt = "";
+    selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+    currentMode = null;
+    document.getElementById("note").value = "";
+    save(); render();
+  }
+
+  function startNewDay(){
+    if (!confirm("开新一天？将清空今日所有战绩和当前对局。建议先导出备份数据。")) return;
+    state.records = []; state.carryover = 0;
+    state.current = { riichi: [false, false, false, false] };
+    state.gameEnded = false; state.endReason = ""; state.finalRound = 0; state.matchSaved = false;
+    state.history = [];
+    state.dayEnded = false; state.daySummary = []; state.dayEndedAt = "";
+    state.lastWinAnim = null; state.lastTsumoAnim = null;
+    selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+    currentMode = null;
+    document.getElementById("note").value = "";
+    save(); render();
+  }
+
+  function recalcCarryover(){
+    var co = 0;
+    state.records.forEach(function(r){
+      if (r.willEnd === true){ co = 0; return; }
+      var hasWinner = (r.winners && r.winners.length > 0) || (typeof r.winner === "number" && r.winner >= 0);
+      if (r.mode === "draw" || !hasWinner) co += (r.riichiCount || 0);
+      else co = 0;
+    });
+    return co;
+  }
+  function recheckGameEnd(){
+    var s = state.settings, c = compute();
+    state.gameEnded = false; state.endReason = ""; state.finalRound = 0;
+    for (var i = 0; i < 4; i++){ if (c.pts[i] <= 0){ state.gameEnded = true; state.endReason = s.players[i].name + " 被飞"; state.finalRound = Math.max(1, c.currentRound - 1); return; } }
+    if (c.currentRound > 8){
+      for (var i = 0; i < 4; i++){ if (c.pts[i] >= s.westGate){ state.gameEnded = true; state.endReason = (c.currentRound === 9 ? "南4局结束" : roundName(c.currentRound - 1) + "结束") + "，有人达到 " + s.westGate; state.finalRound = Math.max(1, c.currentRound - 1); return; } }
+    }
+  }
+  function saveMatchToHistory(){
+    if (state.matchSaved) return; if (!state.gameEnded) return;
+    var c = compute();
+    var match = {
+      id: Date.now(), endedAt: new Date().toISOString(), reason: state.endReason || "比赛结束",
+      settings: JSON.parse(JSON.stringify(state.settings)),
+      players: state.settings.players.map(function(p, i){ return { name: p.name, avatar: p.avatar || "", pts: c.pts[i], settle: c.settle[i], rank: c.ranks[i] }; }),
+      records: JSON.parse(JSON.stringify(state.records))
+    };
+    if (!state.history) state.history = [];
+    state.history.unshift(match);
+    if (state.history.length > 50) state.history = state.history.slice(0, 50);
+    if (!state.careerHistory) state.careerHistory = [];
+    state.careerHistory.unshift(JSON.parse(JSON.stringify(match)));
+    if (state.careerHistory.length > 1000) state.careerHistory = state.careerHistory.slice(0, 1000);
+    state.matchSaved = true;
+  }
+  function maybeSaveMatch(){ if (state.gameEnded && !state.matchSaved) saveMatchToHistory(); }
+  function computeDaySummary(){
+    var s = state.settings;
+    var summary = s.players.map(function(p){ return { name: p.name, avatar: p.avatar || "", totalSettle: 0, totalPts: 0, matches: 0, ranks: [0,0,0,0] }; });
+    state.history.forEach(function(match){
+      (match.players || []).forEach(function(mp, mi){
+        if (mi >= 4 || !summary[mi]) return;
+        summary[mi].totalSettle += (Number(mp.settle) || 0);
+        summary[mi].totalPts += (Number(mp.pts) || 0);
+        summary[mi].matches += 1;
+        if (mp.rank >= 1 && mp.rank <= 4) summary[mi].ranks[mp.rank - 1]++;
+      });
+    });
+    var indexed = summary.map(function(x, i){ return { x: x, i: i }; });
+    indexed.sort(function(a, b){ if (b.x.totalSettle !== a.x.totalSettle) return b.x.totalSettle - a.x.totalSettle; return a.i - b.i; });
+    return indexed.map(function(o, rank){ o.x.rank = rank + 1; return o.x; });
+  }
+
+  var modal = document.getElementById("settingsModal");
+  document.getElementById("btnSettings").addEventListener("click", function(){
+    var s = state.settings;
+    document.getElementById("setSoundEnabled").checked = state.soundEnabled !== false;
+    document.getElementById("setSoundUrl").value = state.soundUrl || DEFAULT_SOUND_URL;
+    document.getElementById("setStart").value = s.startPoints;
+    document.getElementById("setHeadPrize").value = s.headPrize;
+    document.getElementById("setWestGate").value = s.westGate;
+    document.getElementById("setRank1").value = s.rankPrize[0];
+    document.getElementById("setRank2").value = s.rankPrize[1];
+    document.getElementById("setRank3").value = s.rankPrize[2];
+    document.getElementById("setRank4").value = s.rankPrize[3];
+    updateWindPreview();
+    var pf = document.getElementById("playerFields");
+    pf.innerHTML = "";
+    s.players.forEach(function(p, i){
+      var block = document.createElement("div");
+      block.className = "player-settings-block";
+      var seatVal = (typeof p.priority === "number" && p.priority >= 1 && p.priority <= 4) ? p.priority : (i + 1);
+      block.innerHTML =
+        '<div class="grid2">' +
+          '<div class="field"><label>玩家' + (i+1) + '名</label>' +
+          '<input type="text" value="' + escapeHtml(p.name) + '" disabled style="opacity:.6"></div>' +
+          '<div class="field"><label>座位（起始顺序）</label>' +
+          '<select data-pprio="' + i + '">' +
+            '<option value="1"' + (seatVal === 1 ? ' selected' : '') + '>1（起家 / 东1局庄）</option>' +
+            '<option value="2"' + (seatVal === 2 ? ' selected' : '') + '>2（起家下家）</option>' +
+            '<option value="3"' + (seatVal === 3 ? ' selected' : '') + '>3（起家对家）</option>' +
+            '<option value="4"' + (seatVal === 4 ? ' selected' : '') + '>4（起家上家）</option>' +
+          '</select></div>' +
+        '</div>' +
+        '<div class="avatar-preview">' +
+          '<div class="avatar-sm" style="background:' + avatarBg(i) + '">' + avatarInner(p) + '</div>' +
+          '<span class="preview-text">' + escapeHtml(p.name) + '</span>' +
+        '</div>';
+      pf.appendChild(block);
+    });
+    modal.classList.add("open");
+  });
+  document.getElementById("btnCancelSettings").addEventListener("click", function(){ modal.classList.remove("open"); });
+  modal.addEventListener("click", function(e){ if (e.target === modal) modal.classList.remove("open"); });
+  document.getElementById("btnFlipSeatDir").addEventListener("click", function(){
+    state.settings.seatDirection = state.settings.seatDirection === "up" ? "down" : "up";
+    updateWindPreview();
+  });
+  modal.addEventListener("change", function(e){
+    if (e.target.hasAttribute("data-pprio")){
+      var tmp = state.settings.players.map(function(p){ return { name: p.name, priority: p.priority, avatar: p.avatar }; });
+      document.querySelectorAll("[data-pprio]").forEach(function(inp){
+        var i = Number(inp.getAttribute("data-pprio"));
+        tmp[i].priority = Number(inp.value) || (i + 1);
+      });
+      var orig = state.settings.players;
+      state.settings.players = tmp;
+      var winds = computeWinds(1);
+      state.settings.players = orig;
+      var el = document.getElementById("windPreview");
+      var parts = tmp.map(function(p, i){ return escapeHtml(p.name) + "=" + WINDS_CN[winds[i]]; });
+      el.textContent = "东1局：" + parts.join("，");
+    }
+  });
+  document.getElementById("btnSaveSettings").addEventListener("click", function(){
+    var s = state.settings;
+    var soundOn = document.getElementById("setSoundEnabled").checked;
+    var soundUrlVal = document.getElementById("setSoundUrl").value.trim();
+    state.soundEnabled = soundOn; state.soundUrl = soundUrlVal;
+    Sound.setEnabled(soundOn); Sound.setUrl(soundUrlVal);
+    s.startPoints = Number(document.getElementById("setStart").value) || 100;
+    s.headPrize = Number(document.getElementById("setHeadPrize").value) || 10;
+    s.westGate = Number(document.getElementById("setWestGate").value) || 110;
+    s.rankPrize = [
+      Number(document.getElementById("setRank1").value) || 15,
+      Number(document.getElementById("setRank2").value) || 5,
+      Number(document.getElementById("setRank3").value) || -5,
+      Number(document.getElementById("setRank4").value) || -15
+    ];
+    document.querySelectorAll("[data-pprio]").forEach(function(inp){
+      var i = Number(inp.getAttribute("data-pprio"));
+      var v = Number(inp.value);
+      if (v >= 1 && v <= 4) s.players[i].priority = v;
+    });
+    normalizePriorities(s.players);
+    applyDefaultPlayerProfile(state);
+    recheckGameEnd(); maybeSaveMatch();
+    save(); render();
+    modal.classList.remove("open");
+  });
+
+  function updateWindPreview(){
+    var el = document.getElementById("windPreview");
+    if (!el) return;
+    var winds = computeWinds(1);
+    var s = state.settings;
+    var parts = s.players.map(function(p, i){ return escapeHtml(p.name) + "=" + WINDS_CN[winds[i]]; });
+    el.textContent = "东1局：" + parts.join("，");
+  }
+
+  document.getElementById("btnExport").addEventListener("click", function(){
+    var data = JSON.stringify(state, null, 2);
+    var blob = new Blob([data], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "mahjong_" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+  document.getElementById("btnImport").addEventListener("click", function(){
+    var input = document.createElement("input");
+    input.type = "file"; input.accept = "application/json,.json";
+    input.addEventListener("change", function(){
+      var file = input.files[0]; if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(){
+        try {
+          var data = JSON.parse(reader.result);
+          if (!data.settings || !data.records) throw new Error("格式不对");
+          if (!confirm("导入会覆盖当前数据，继续？")) return;
+          normalizeSettings(data.settings);
+          if (!isValidPriorities(data.settings.players)) normalizePriorities(data.settings.players);
+          if (typeof data.carryover !== "number") data.carryover = 0;
+          if (!data.current) data.current = { riichi: [false,false,false,false] };
+          if (typeof data.gameEnded !== "boolean") data.gameEnded = false;
+          if (typeof data.endReason !== "string") data.endReason = "";
+          if (typeof data.finalRound !== "number") data.finalRound = 0;
+          if (!Array.isArray(data.history)) data.history = [];
+          if (!Array.isArray(data.careerHistory)) data.careerHistory = JSON.parse(JSON.stringify(data.history));
+          if (typeof data.matchSaved !== "boolean") data.matchSaved = false;
+          if (typeof data.dayEnded !== "boolean") data.dayEnded = false;
+          if (!Array.isArray(data.daySummary)) data.daySummary = [];
+          if (typeof data.dayEndedAt !== "string") data.dayEndedAt = "";
+          if (typeof data.soundEnabled !== "boolean") data.soundEnabled = true;
+          if (!data.soundUrl || typeof data.soundUrl !== "string") data.soundUrl = DEFAULT_SOUND_URL;
+          if (Array.isArray(data.records)) data.records.forEach(normalizeRecord);
+          if (Array.isArray(data.history)) data.history.forEach(function(m){ if (Array.isArray(m.records)) m.records.forEach(normalizeRecord); });
+          if (!data.lastWinAnim) data.lastWinAnim = null;
+          if (!data.lastTsumoAnim) data.lastTsumoAnim = null;
+          data.showStats = false;
+          state = applyDefaultPlayerProfile(data);
+          Sound.setEnabled(state.soundEnabled); Sound.setUrl(state.soundUrl);
+          recheckGameEnd(); maybeSaveMatch();
+          currentMode = null; selectedWinners = []; selectedLoser = -1; tenpai = [false, false, false, false];
+          save(); render();
+        } catch(err){ alert("导入失败：" + err.message); }
+      };
+      reader.readAsText(file);
+    });
+    input.click();
+  });
+
+  document.addEventListener("click", function once(){ Sound.unlock(); document.removeEventListener("click", once); }, { capture: true });
+  render();
+})();
+</script>
+</body>
+</html>
